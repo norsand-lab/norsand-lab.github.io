@@ -696,7 +696,7 @@ def render_csl_plot():
         g = g[core.kept_mask(g, S.excluded.get(c["tid"])) & (g["p"] > 0) & g["e"].notna()]
         if len(g):
             traces.append(line(g["p"], g["e"], c["tid"], color=FAINT, width=1.2, showlegend=False,
-                               hoverinfo="name"))
+                               hoverinfo="skip"))  # not clickable, so clicks reach the points
     ok = [c for c in S.points if usable(c)]
     for accepted in (True, False):
         pts = [c for c in ok if bool(S.accepted.get(c["tid"], True)) == accepted]
@@ -737,8 +737,10 @@ def on_csl_point_click(event):
     pts = event.points
     if not pts or pts.length == 0:
         return
-    tid = pts[0].customdata
-    if isinstance(tid, str):
+    # Only the candidate points carry a test ID. Ignore clicks that land on anything else.
+    tid = next((getattr(pts[i], "customdata", None) for i in range(pts.length)
+                if isinstance(getattr(pts[i], "customdata", None), str)), None)
+    if tid:
         S.accepted[tid] = not S.accepted.get(tid, True)
         S.csl_test = tid
         update_csl()

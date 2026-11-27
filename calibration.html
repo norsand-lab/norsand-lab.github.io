@@ -420,6 +420,8 @@
     .cal-table-wrap {
       width: 100%;
       overflow-x: auto;
+      /* Without this a wide table stretches the whole step past a phone screen. Now it scrolls inside its box. */
+      contain: inline-size;
     }
 
     .cal-table {

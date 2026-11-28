@@ -34,8 +34,13 @@ class State:
         self.included = {}        # step 2 checkboxes
         self.excluded = {}        # step 2 excluded strain ranges
         self.selected = None      # test shown in step 2
-        self.accepted = {}        # step 3 checkboxes
-        self.csl_test = None      # test shown in the step 3 check plots
+        self.decision = {}        # step 3: tid -> unreviewed | accepted | rejected
+        self.cs_idx = {}          # step 3: tid -> chosen candidate row (index into the kept rows); absent = last row
+        self.cs_reason = {}       # step 3: tid -> reason / supporting evidence
+        self.fit_basis = None     # "accepted" once four points are accepted, otherwise "provisional"
+        self.fit_used = set()     # tids whose candidate points the current CSL fit uses
+        self.cs_cache = None      # (tid, rows, eta, D) for the step 3 review plots
+        self.csl_test = None      # test shown in the step 3 review panel
         self.points = []
         self.fit = None
         self.csl_click_bound = False
@@ -104,11 +109,6 @@ def set_status(message="", kind="note"):
     box.hidden = not message
 
 
-def set_flow(index):
-    for i, li in enumerate(document.querySelectorAll("#step-1 .cal-flow li")):
-        li.classList.toggle("is-here", i == index)
-
-
 def download(text, filename, mime="text/plain"):
     blob = Blob.new(to_js([text]), jsobj({"type": mime}))
     url = URL.createObjectURL(blob)
@@ -159,12 +159,32 @@ def axis(title, **kw):
     return a
 
 
+def compact_plot_height(div):
+    """Step 5's floating plots: the test bar and a 2 x 2 grid of plots must fit below the progress bar."""
+    panel = div.closest(".cal-tune__float")
+    grid = div.closest(".cal-plot-grid")
+    header = document.querySelector(".site-header")
+    progress = document.querySelector(".cal-progress")
+    if panel is None or grid is None or panel.offsetHeight == 0:
+        return 210
+    above_plots = grid.getBoundingClientRect().top - panel.getBoundingClientRect().top  # test bar and legend
+    available = (window.innerHeight - (header.offsetHeight if header else 0)
+                 - (progress.offsetHeight if progress else 0) - 24)  # 12 px above and below the panel
+    per_plot = (available - above_plots - 16) / 2 - 18 - 10  # row gap, plot box padding, a little slack
+    return int(max(150, min(260, per_plot)))
+
+
 def draw(div_id, traces, xaxis, yaxis, title=None, legend=False, shapes=None):
     div = el(div_id)
     if not div.classList.contains("is-plotted"):
         div.innerHTML = ""
         div.classList.add("is-plotted")
-    height = 440 if div.classList.contains("cal-plot--tall") else 290
+    if div.classList.contains("cal-plot--tall"):
+        height = 440
+    elif div.classList.contains("cal-plot--compact"):
+        height = compact_plot_height(div)
+    else:
+        height = 290
     # A responsive Plotly chart fills its box, so the box needs a real height (plus its padding).
     div.style.height = f"{height + 18}px"
     layout = {
@@ -215,13 +235,12 @@ def load_frames(frames, kind, read_errors=()):
     S.frames = frames
     S.raw = core.combine(frames)
     S.mapping = core.detect_mapping(core.data_columns(S.raw))
-    S.overrides, S.included, S.excluded, S.accepted = {}, {}, {}, {}
+    S.overrides, S.included, S.excluded = {}, {}, {}
+    S.decision, S.cs_idx, S.cs_reason = {}, {}, {}
     S.selected = S.csl_test = None
     for sel in document.querySelectorAll("#column-map select"):
-        sel.disabled = True
-    el("mapping-status").textContent = ""
+        sel.disabled = False
     process(read_errors)
-    set_flow(2)
 
 
 def process(read_errors=()):
@@ -232,7 +251,7 @@ def process(read_errors=()):
     for t in tids:
         S.included.setdefault(t, True)
         S.excluded.setdefault(t, [])
-        S.accepted.setdefault(t, True)
+        S.decision.setdefault(t, "unreviewed")
     if S.selected not in tids:
         S.selected = tids[0] if tids else None
     render_mapping()
@@ -295,13 +314,18 @@ def render_preview():
     if d.empty:
         body.innerHTML = '<tr class="cal-table__empty"><td colspan="7">No usable rows. Check the column mapping and units.</td></tr>'
         return
+    # The data is held in kPa and %. Show it in the units the user chose, matching the column headings.
+    mpa = el("unit-stress").value == "mpa"
+    dec = el("unit-strain").value == "decimal"
+    sf, sd = (1000.0, 4) if mpa else (1.0, 1)
+    ef, ed = (100.0, 5) if dec else (1.0, 3)
     rows = []
     for _, g in d.groupby("tid", sort=False):
         for _, r in g.head(3).iterrows():
             rows.append(
-                f"<tr><td>{esc(r['tid'])}</td><td class='num'>{fmt(r['e1'], 3)}</td>"
-                f"<td class='num'>{fmt(r['q'], 1)}</td><td class='num'>{fmt(r['p'], 1)}</td>"
-                f"<td class='num'>{fmt(r['ev'], 3)}</td><td class='num'>{fmt(r['du'], 1)}</td>"
+                f"<tr><td>{esc(r['tid'])}</td><td class='num'>{fmt(r['e1'] / ef, ed)}</td>"
+                f"<td class='num'>{fmt(r['q'] / sf, sd)}</td><td class='num'>{fmt(r['p'] / sf, sd)}</td>"
+                f"<td class='num'>{fmt(r['ev'] / ef, ed)}</td><td class='num'>{fmt(r['du'] / sf, sd)}</td>"
                 f"<td class='num'>{fmt(r['e'], 4)}</td></tr>")
         if len(rows) >= 30:
             break
@@ -391,14 +415,7 @@ def on_manual_save(event):
 def on_mapping_change(event):
     sel = event.target
     S.mapping[sel.dataset.quantity] = sel.value or None
-    el("mapping-status").textContent = ""
     process()
-
-
-@when("click", "#mapping-confirm")
-def on_mapping_confirm(event):
-    if S.raw is not None:
-        set_flow(4)
 
 
 @when("change", "#unit-stress, #unit-strain, #sign-convention, #epsv-sign")
@@ -488,13 +505,6 @@ def on_include(event):
         update_csl()
 
 
-def render_exclusions():
-    ranges = S.excluded.get(S.selected, [])
-    el("exclude-list").innerHTML = (
-        "Excluded: " + ", ".join(f"&epsilon;<sub>1</sub> {min(a, b):g} to {max(a, b):g} %" for a, b in ranges)
-        if ranges else "Nothing excluded from this test.")
-
-
 def render_review():
     ids = ["review-q-eps1", "review-p-q", "review-vol", "review-e-logp"]
     info = test_info(S.selected)
@@ -503,7 +513,6 @@ def render_review():
             clear_plot(i)
         return
     el("review-selected-test").textContent = S.selected
-    render_exclusions()
     ranges = S.excluded.get(S.selected)
     g = test_rows(S.selected)
 
@@ -541,26 +550,6 @@ def render_review():
         clear_plot("review-e-logp")
 
 
-@when("click", "#exclude-add")
-def on_exclude_add(event):
-    try:
-        a, b = float(el("exclude-from").value), float(el("exclude-to").value)
-    except ValueError:
-        return
-    if S.selected:
-        S.excluded.setdefault(S.selected, []).append((a, b))
-        render_review()
-        update_csl()
-
-
-@when("click", "#exclude-clear")
-def on_exclude_clear(event):
-    if S.selected:
-        S.excluded[S.selected] = []
-        render_review()
-        update_csl()
-
-
 # --------------------------------------------------------------------------------------
 # Step 3: critical state line
 # --------------------------------------------------------------------------------------
@@ -571,17 +560,51 @@ CHECK_BADGES = {
 }
 
 
+DECISION_BADGES = {
+    "accepted": ("badge--open", "Accepted"),
+    "rejected": ("badge--external", "Rejected"),
+    "unreviewed": ("badge--soon", "Unreviewed"),
+}
+MIN_ACCEPTED = 4  # below this the CSL is a provisional fit through every candidate not rejected
+RED = "#c22222"
+
+
+def cs_rows(tid):
+    """The recorded rows a candidate can be chosen from: kept rows with positive p'."""
+    g = test_rows(tid)
+    return g[core.kept_mask(g, S.excluded.get(tid)) & (g["p"] > 0)]
+
+
+def cs_index(tid, n):
+    i = S.cs_idx.get(tid)
+    return n - 1 if i is None or not 0 <= i < n else int(i)
+
+
 def compute_points():
     pts = []
     for t in S.built["tests"]:
         if not t["n_rows"] or not S.included.get(t["tid"], True):
             continue
-        g = test_rows(t["tid"])
-        g = g[core.kept_mask(g, S.excluded.get(t["tid"]))]
-        c = core.candidate_point(g, t["type"])
+        g = cs_rows(t["tid"])
+        if g.empty:
+            continue
+        n = len(g)
+        i = cs_index(t["tid"], n)
+        # The chosen row is treated as the end of the test, so the levelling-off checks look back from it.
+        c = core.candidate_point(g.iloc[: i + 1], t["type"])
         if c:
+            c["idx"], c["n"] = i, n
             pts.append(c)
     return pts
+
+
+def fit_points():
+    """Accepted points once there are at least four, otherwise every candidate that is not rejected."""
+    ok = [c for c in S.points if usable(c)]
+    acc = [c for c in ok if S.decision.get(c["tid"]) == "accepted"]
+    if len(acc) >= MIN_ACCEPTED:
+        return acc, "accepted"
+    return [c for c in ok if S.decision.get(c["tid"]) != "rejected"], "provisional"
 
 
 def csl_mode():
@@ -589,9 +612,13 @@ def csl_mode():
 
 
 def csl_choice():
-    """The CSL used for calibration. Falls back to semi-log if the curved fit is not available."""
+    """The CSL used for calibration. Falls back to semi-log if the curved fit is not available.
+
+    "Compare both" is not a choice: the page will not open steps 4 to 6 until Semi-log or Curved is
+    selected, so semi-log here only fills step 3's own summary and downloads in the meantime.
+    """
     mode = csl_mode()
-    use = el("csl-use").value if mode == "both" else mode
+    use = "semi_log" if mode == "both" else mode
     if use == "curved" and not (S.fit and S.fit.get("curved")):
         return "semi_log"
     return use
@@ -605,19 +632,21 @@ def update_csl():
     if not S.built:
         return
     S.points = compute_points()
+    S.cs_cache = None
     tids = [c["tid"] for c in S.points]
     if S.csl_test not in tids:
         S.csl_test = tids[0] if tids else None
-    accepted = [c for c in S.points if S.accepted.get(c["tid"], True) and usable(c)]
+    pts, S.fit_basis = fit_points()
+    S.fit_used = {c["tid"] for c in pts}
     try:
         pref = float(el("cal-pref").value)
     except ValueError:
         pref = core.PREF_DEFAULT
-    S.fit = core.fit_models(accepted, pref) if accepted else None
+    S.fit = core.fit_models(pts, pref) if pts else None
     render_candidates()
     render_fit()
     render_csl_plot()
-    render_checks()
+    render_review_panel()
     # psi depends on the CSL, so step 4 is out of date. Recalculate now only if it is on screen.
     S.plast_dirty = True
     if not el("step-4").hidden:
@@ -627,24 +656,27 @@ def update_csl():
 def render_candidates():
     body = el("csl-candidates").querySelector("tbody")
     if not S.points:
-        body.innerHTML = '<tr class="cal-table__empty"><td colspan="9">No included tests with positive p&prime;.</td></tr>'
+        body.innerHTML = '<tr class="cal-table__empty"><td colspan="10">No included tests with positive p&prime;.</td></tr>'
         return
     rows = []
     for c in S.points:
         tid = esc(c["tid"])
         ok = usable(c)
-        checked = " checked" if ok and S.accepted.get(c["tid"], True) else ""
-        disabled = "" if ok else " disabled"
+        dcls, dlabel = DECISION_BADGES[S.decision.get(c["tid"], "unreviewed")]
+        in_fit = " &middot; in fit" if c["tid"] in S.fit_used else ""
         cls, label = CHECK_BADGES[c["check"]]
         badge = f'<span class="badge {cls}">{label}</span>' if ok else '<span class="badge badge--external">No void ratio</span>'
         d = fmt(c["D_end"], 3) if c["type"] != "CIU" else '<span title="Undrained: no volume change">n/a</span>'
         active = " is-active" if c["tid"] == S.csl_test else ""
         rows.append(
-            f'<tr data-tid="{tid}" class="cal-row{active}"><td><input type="checkbox" data-accept{checked}{disabled} '
-            f'aria-label="Accept {tid}"></td><td>{tid}</td><td class="num">{fmt(c["e1"], 2)}</td>'
-            f'<td class="num">{fmt(c["p"], 1)}</td><td class="num">{fmt(c["q"], 1)}</td>'
-            f'<td class="num">{fmt(c["e"], 4)}</td><td class="num">{d}</td>'
-            f'<td class="num">{fmt(c["dq_pct"], 1)}{"%" if core.finite(c["dq_pct"]) else ""}</td><td>{badge}</td></tr>')
+            f'<tr data-tid="{tid}" class="cal-row{active}"><td><span class="badge {dcls}">{dlabel}</span>'
+            f'<span class="cal-note" style="margin: 0;">{in_fit}</span></td><td>{tid}</td>'
+            f'<td class="num cal-col-extra">{c["idx"] + 1} / {c["n"]}</td>'
+            f'<td class="num cal-col-extra">{fmt(c["e1"], 2)}</td>'
+            f'<td class="num">{fmt(c["p"], 1)}</td><td class="num cal-col-extra">{fmt(c["q"], 1)}</td>'
+            f'<td class="num">{fmt(c["e"], 4)}</td><td class="num cal-col-extra">{d}</td>'
+            f'<td class="num cal-col-extra">{fmt(c["dq_pct"], 1)}{"%" if core.finite(c["dq_pct"]) else ""}</td>'
+            f'<td>{badge}</td></tr>')
     body.innerHTML = "".join(rows)
 
 
@@ -671,17 +703,24 @@ def render_fit():
         el(pref_id).textContent = f"{f['pref']:g}" if f else "p_ref"
 
     msgs = []
+    n_acc = sum(1 for c in S.points if S.decision.get(c["tid"]) == "accepted")
     if not f:
-        msgs.append("Accept candidate points to fit the CSL.")
+        msgs.append("No candidate points to fit. Un-reject some tests, or include more tests in step 2.")
+    elif S.fit_basis == "accepted":
+        msgs.append(f"Fitted to the {f['n']} accepted points.")
     else:
-        msgs.append(f"Fitted to {f['n']} accepted point{'s' if f['n'] != 1 else ''}.")
+        msgs.append(f"Provisional fit through {f['n']} candidate point{'s' if f['n'] != 1 else ''} that "
+                    f"{'are' if f['n'] != 1 else 'is'} not rejected. Accept at least {MIN_ACCEPTED} points to fit "
+                    f"only accepted points ({n_acc} accepted so far).")
+    if f:
         msgs += f["messages"]
         if s and c:
             better = "curved" if c["AIC"] < s["AIC"] else "semi-log"
             msgs.append(f"AIC prefers the {better} form (semi-log {s['AIC']:.1f}, curved {c['AIC']:.1f}).")
         mode = csl_mode()
-        wanted = el("csl-use").value if mode == "both" else mode
-        if wanted == "curved" and not c:
+        if mode == "both":
+            msgs.append("Choose Semi-log or Curved to use one CSL in steps 4 to 6.")
+        elif mode == "curved" and not c:
             msgs.append("The semi-log CSL will be used until the curved fit is available.")
     el("fit-status").textContent = " ".join(msgs)
 
@@ -698,20 +737,20 @@ def render_csl_plot():
             traces.append(line(g["p"], g["e"], c["tid"], color=FAINT, width=1.2, showlegend=False,
                                hoverinfo="skip"))  # not clickable, so clicks reach the points
     ok = [c for c in S.points if usable(c)]
-    for accepted in (True, False):
-        pts = [c for c in ok if bool(S.accepted.get(c["tid"], True)) == accepted]
+    styles = {"accepted": ("Accepted", INK, INK), "unreviewed": ("Unreviewed (provisional)", FAINT, MUTED),
+              "rejected": ("Rejected", "#ffffff", MUTED)}
+    for decision, (name, fill, edge) in styles.items():
+        pts = [c for c in ok if S.decision.get(c["tid"], "unreviewed") == decision]
         if not pts:
             continue
         traces.append({
-            "type": "scatter", "mode": "markers",
-            "name": "Accepted point" if accepted else "Rejected point",
+            "type": "scatter", "mode": "markers", "name": name,
             "x": [c["p"] for c in pts], "y": [c["e"] for c in pts],
             "customdata": [c["tid"] for c in pts],
             "text": [f"{c['tid']} ({c['type']})" for c in pts],
-            "hovertemplate": "%{text}<br>p′ = %{x:.1f} kPa<br>e = %{y:.4f}<extra>Click to toggle</extra>",
+            "hovertemplate": "%{text}<br>p′ = %{x:.1f} kPa<br>e = %{y:.4f}<extra>Click to review</extra>",
             "marker": {"size": 11, "symbol": ["square" if c["type"] == "CIU" else "circle" for c in pts],
-                       "color": INK if accepted else "#ffffff",
-                       "line": {"color": INK if accepted else MUTED, "width": 1.5}},
+                       "color": fill, "line": {"color": edge, "width": 1.5}},
         })
     f = S.fit
     if f and f.get("semi_log"):
@@ -723,7 +762,7 @@ def render_csl_plot():
                                          ("curved", BLUE, "dash", "Curved CSL")):
             if not f.get(model) or (mode != "both" and mode != model):
                 continue
-            label = name + (" (used)" if model == use and mode == "both" else "")
+            label = name
             traces.append(line(pp, core.csl_values(pp, f, model), label, color=color, dash=dash, width=2.4))
     div = draw("csl-e-logp", traces, axis("Mean effective stress, p&prime; (kPa)", type="log"),
                axis("Void ratio, e"), title="e &ndash; log p&prime; &middot; circles CID, squares CIU",
@@ -741,76 +780,205 @@ def on_csl_point_click(event):
     tid = next((getattr(pts[i], "customdata", None) for i in range(pts.length)
                 if isinstance(getattr(pts[i], "customdata", None), str)), None)
     if tid:
-        S.accepted[tid] = not S.accepted.get(tid, True)
-        S.csl_test = tid
-        update_csl()
+        select_review_test(tid)
 
 
-def render_checks():
-    c = next((p for p in S.points if p["tid"] == S.csl_test), None)
-    if not c:
+# ---------- step 3 review panel: one test at a time ----------
+def select_review_test(tid):
+    S.csl_test = tid
+    for row in document.querySelectorAll("#csl-candidates tr[data-tid]"):
+        row.classList.toggle("is-active", row.dataset.tid == tid)
+    render_review_panel()
+
+
+def review_candidate():
+    return next((p for p in S.points if p["tid"] == S.csl_test), None)
+
+
+def cs_series(tid, typ):
+    """Rows a candidate can be chosen from, with q/p' and D (NaN for undrained tests) at each row."""
+    if S.cs_cache and S.cs_cache[0] == tid:
+        return S.cs_cache[1:]
+    g = cs_rows(tid)
+    eta = (g["q"] / g["p"]).to_numpy(float)
+    d = np.full(len(g), np.nan)
+    if typ != "CIU":
+        has_ev = g["ev"].notna().to_numpy()
+        _e1, dd = core.dilatancy_series(g)
+        if dd is not None:
+            d[has_ev] = dd
+    S.cs_cache = (tid, g, eta, d)
+    return g, eta, d
+
+
+def cs_shapes(e1_sel, zero_line):
+    shapes = [{"type": "rect", "xref": "x", "yref": "paper", "x0": e1_sel - 2.0, "x1": e1_sel, "y0": 0, "y1": 1,
+               "fillcolor": "rgba(178,140,53,0.12)", "line": {"width": 0}},
+              {"type": "line", "xref": "x", "yref": "paper", "x0": e1_sel, "x1": e1_sel, "y0": 0, "y1": 1,
+               "line": {"color": RED, "width": 1.8}}]
+    if zero_line:
+        shapes.append({"type": "line", "xref": "paper", "yref": "y", "x0": 0, "x1": 1, "y0": 0, "y1": 0,
+                       "line": {"color": MUTED, "dash": "dash", "width": 1}})
+    return shapes
+
+
+def cs_values_text(typ, g, eta, d, i):
+    r = g.iloc[i]
+    d_txt = "n/a (undrained)" if typ == "CIU" else (f"{d[i]:.4f}" if core.finite(d[i]) else "N/A")
+    e_txt = f"{r['e']:.5f}" if core.finite(r["e"]) else "N/A"
+    return (f"Recorded row {i + 1} / {len(g)} &middot; &epsilon;<sub>1</sub> {r['e1']:.3f}% &middot; "
+            f"p&prime; {r['p']:.2f} kPa &middot; q {r['q']:.2f} kPa &middot; e {e_txt} &middot; "
+            f"q/p&prime; {eta[i]:.4f} &middot; D {d_txt}")
+
+
+def render_cs_count():
+    n = {k: 0 for k in DECISION_BADGES}
+    for c in S.points:
+        n[S.decision.get(c["tid"], "unreviewed")] += 1
+    basis = ("The CSL uses the accepted points only." if S.fit_basis == "accepted"
+             else f"The CSL is provisional until {MIN_ACCEPTED} points are accepted.")
+    el("cs-count").textContent = (f"{n['accepted']} accepted, {n['rejected']} rejected, "
+                                  f"{n['unreviewed']} unreviewed. {basis}" if S.points else "")
+
+
+def render_review_panel():
+    ids = [c["tid"] for c in S.points]
+    el("cs-test").innerHTML = "".join(
+        f'<option value="{esc(c["tid"])}"{" selected" if c["tid"] == S.csl_test else ""}>'
+        f'{esc(c["tid"])} ({c["type"]})</option>' for c in S.points) or '<option value="">No tests yet</option>'
+    c = review_candidate()
+    for i in ("cs-point", "cs-last", "cs-reason"):
+        el(i).disabled = c is None
+    current = S.decision.get(c["tid"], "unreviewed") if c else None
+    for b in document.querySelectorAll("#cs-decision [data-decision]"):
+        b.disabled = c is None
+        b.setAttribute("aria-pressed", "true" if b.dataset.decision == current else "false")
+    render_cs_count()
+    if c is None:
+        el("cs-meta").textContent = ""
+        el("cs-values").innerHTML = "&ndash;"
+        clear_plot("csl-check-eta")
         clear_plot("csl-check-d")
-        clear_plot("csl-check-q")
         return
-    g = test_rows(c["tid"])
-    g = g[core.kept_mask(g, S.excluded.get(c["tid"]))]
-    e1_end = float(g["e1"].iloc[-1])
-    band = [{"type": "rect", "xref": "x", "yref": "paper", "x0": e1_end - 2.0, "x1": e1_end,
-             "y0": 0, "y1": 1, "fillcolor": "rgba(178,140,53,0.10)", "line": {"width": 0}}]
+    tid = c["tid"]
+    slider = el("cs-point")
+    slider.max = c["n"] - 1
+    slider.value = c["idx"]
+    el("cs-reason").value = S.cs_reason.get(tid, "")
+    where = "final row (default)" if c["idx"] == c["n"] - 1 else f"row {c['idx'] + 1} chosen"
+    el("cs-meta").textContent = f"{c['n']} recorded points · {where}" if ids else ""
+    g, eta, d = cs_series(tid, c["type"])
+    el("cs-values").innerHTML = cs_values_text(c["type"], g, eta, d, c["idx"])
+    render_review_plots(c, g, eta, d)
+
+
+def render_review_plots(c, g, eta, d):
+    i = c["idx"]
+    e1 = g["e1"].to_numpy(float)
+    e1s = float(e1[i])
     tid = esc(c["tid"])
     e1_axis = axis("Axial strain, &epsilon;<sub>1</sub> (%)")
+
+    def chosen(y):
+        return markers([e1s], [y[i]], "Selected row", color=RED, size=9)
+
+    draw("csl-check-eta", [line(e1, eta, "Laboratory", width=1.7), chosen(eta)], e1_axis,
+         axis("Stress ratio, q/p&prime;"), title=f"q/p&prime; &ndash; &epsilon;<sub>1</sub> &middot; {tid}",
+         shapes=cs_shapes(e1s, False))
     if c["type"] == "CIU":
-        draw("csl-check-d", [line(g["e1"], g["p"], "p′")], e1_axis,
+        p = g["p"].to_numpy(float)
+        draw("csl-check-d", [line(e1, p, "Laboratory", width=1.7), chosen(p)], e1_axis,
              axis("Mean effective stress, p&prime; (kPa)"),
-             title=f"p&prime; &ndash; &epsilon;<sub>1</sub> &middot; {tid} (undrained, so D = 0; p&prime; should level off)",
-             shapes=band)
+             title=f"p&prime; &ndash; &epsilon;<sub>1</sub> &middot; {tid} (undrained: D not applicable)",
+             shapes=cs_shapes(e1s, False))
+    elif np.isfinite(d).any():
+        draw("csl-check-d", [line(e1, d, "Laboratory", width=1.7), chosen(d)], e1_axis,
+             axis("Measured dilatancy, D"), title=f"D &ndash; &epsilon;<sub>1</sub> &middot; {tid}",
+             shapes=cs_shapes(e1s, True))
     else:
-        e1, d = core.dilatancy_series(g)
-        if e1 is None:
-            clear_plot("csl-check-d")
-        else:
-            draw("csl-check-d", [line(e1, d, "D")], e1_axis, axis("Dilatancy, D"),
-                 title=f"D &ndash; &epsilon;<sub>1</sub> &middot; {tid}",
-                 shapes=band + [{"type": "line", "xref": "paper", "x0": 0, "x1": 1, "y0": 0, "y1": 0,
-                                 "line": {"color": MUTED, "dash": "dot", "width": 1}}])
-    draw("csl-check-q", [line(g["e1"], g["q"], "q")], e1_axis, axis("Deviator stress, q (kPa)"),
-         title=f"q &ndash; &epsilon;<sub>1</sub> &middot; {tid} (shaded: last 2%)", shapes=band)
+        clear_plot("csl-check-d")
 
 
-@when("change", "#csl-candidates")
-def on_accept(event):
-    tr = event.target.closest("tr")
-    if tr is not None and event.target.hasAttribute("data-accept"):
-        S.accepted[tr.dataset.tid] = bool(event.target.checked)
-        S.csl_test = tr.dataset.tid
+@when("change", "#cs-test")
+def on_cs_test(event):
+    if event.target.value:
+        select_review_test(event.target.value)
+
+
+@when("input", "#cs-point")
+def on_cs_point_move(event):
+    """While dragging: move the marker and update the readout. The CSL is refitted on release."""
+    c = review_candidate()
+    if c is None:
+        return
+    i = int(event.target.value)
+    g, eta, d = cs_series(c["tid"], c["type"])
+    i = max(0, min(i, len(g) - 1))
+    el("cs-values").innerHTML = cs_values_text(c["type"], g, eta, d, i)
+    e1s = float(g["e1"].iloc[i])
+    second = g["p"].to_numpy(float) if c["type"] == "CIU" else d
+    for div_id, y, zero in (("csl-check-eta", eta, False), ("csl-check-d", second, c["type"] != "CIU")):
+        div = el(div_id)
+        if div.classList.contains("is-plotted"):
+            Plotly.relayout(div, jsobj({"shapes": cs_shapes(e1s, zero)}))
+            Plotly.restyle(div, jsobj({"x": [[e1s]], "y": [[float(y[i])]]}), to_js([1]))
+
+
+@when("change", "#cs-point")
+def on_cs_point_set(event):
+    if S.csl_test:
+        S.cs_idx[S.csl_test] = int(event.target.value)
         update_csl()
+
+
+@when("click", "#cs-last")
+def on_cs_last(event):
+    if S.csl_test:
+        S.cs_idx.pop(S.csl_test, None)
+        update_csl()
+
+
+@when("click", "#cs-decision")
+def on_cs_decision(event):
+    """Record the decision for this test, then move on to the next test (the last test stays put)."""
+    btn = event.target.closest("[data-decision]")
+    if btn is None or btn.disabled or not S.csl_test:
+        return
+    tid = S.csl_test
+    S.decision[tid] = btn.dataset.decision
+    ids = [c["tid"] for c in S.points]
+    k = ids.index(tid) if tid in ids else -1
+    if 0 <= k < len(ids) - 1:
+        S.csl_test = ids[k + 1]
+    update_csl()
+    if S.csl_test == tid:
+        el("cs-count").textContent += " That was the last test."
+    # Back to the top of the review box, so the next test's plots are in view.
+    el("cs-box").scrollIntoView(jsobj({"behavior": "smooth", "block": "start"}))
+
+
+@when("input", "#cs-reason")
+def on_cs_reason(event):
+    if S.csl_test:
+        S.cs_reason[S.csl_test] = event.target.value
 
 
 @when("click", "#csl-candidates")
 def on_candidate_row(event):
-    if event.target.tagName == "INPUT":
-        return
     tr = event.target.closest("tr[data-tid]")
     if tr is not None:
-        S.csl_test = tr.dataset.tid
-        for row in document.querySelectorAll("#csl-candidates tr[data-tid]"):
-            row.classList.toggle("is-active", row.dataset.tid == S.csl_test)
-        render_checks()
+        select_review_test(tr.dataset.tid)
 
 
-@when("click", "#fit-csl-button")
-def on_fit(event):
-    update_csl()
-
-
-@when("change", "#cal-pref, #csl-use, input[name='csl-model']")
+@when("change", "#cal-pref, input[name='csl-model']")
 def on_fit_settings(event):
     update_csl()
 
 
 @when("click", "#csl-accept")
 def on_csl_accept(event):
-    if not (S.fit and S.fit.get("semi_log")):
+    # "Compare both" is not a CSL choice; the page shows an error and stays on step 3.
+    if csl_mode() == "both" or not (S.fit and S.fit.get("semi_log")):
         return
     use = csl_choice()
     params = core.norsand_csl(S.fit, use)
@@ -829,21 +997,23 @@ def on_csl_accept(event):
 @when("click", "#csl-download-summary")
 def on_download_summary(event):
     if S.built:
-        text = core.summary_text(S.built, S.mapping, S.points, S.accepted, S.excluded, S.fit, csl_choice())
+        text = core.summary_text(S.built, S.mapping, S.points, S.decision, S.excluded, S.fit, csl_choice(),
+                                 used=S.fit_used, basis=S.fit_basis, reasons=S.cs_reason)
         download(text, "norsand_csl_summary.txt")
 
 
 @when("click", "#csl-download-points")
 def on_download_points(event):
     if S.points:
-        download(core.candidates_csv(S.points, S.accepted, S.fit), "norsand_csl_points.csv", "text/csv")
+        download(core.candidates_csv(S.points, S.decision, S.fit, used=S.fit_used, reasons=S.cs_reason),
+                 "norsand_csl_points.csv", "text/csv")
 
 
 # --------------------------------------------------------------------------------------
 # Step 4: plasticity (Part II)
 # --------------------------------------------------------------------------------------
 STEP4_PLOTS = ["plot-eta-eps1", "plot-d-eps1", "plot-eta-d", "plot-psi-eps1", "plot-etamax-dmin",
-               "plot-dmin-psi", "plot-loose-eta", "plot-loose-d", "plot-ciu-pq"]
+               "plot-dmin-psi"]
 
 
 def csl_function():
@@ -895,7 +1065,6 @@ def update_plasticity():
         render_examine()
         render_dmin_table()
         render_plast_fit()
-        render_mtc_check()
         return
     status.hidden = True
     tests = {}
@@ -926,7 +1095,6 @@ def update_plasticity():
     S.examine = min(S.examine, max(n - 1, 0))
     refit_plasticity()
     render_examine()
-    render_mtc_check()
 
 
 def refit_plasticity():
@@ -946,6 +1114,9 @@ def refit_plasticity():
 
 
 def render_examine():
+    """Fill the test plots pop-up. Only drawn while it is open, so the charts get their real size."""
+    if not el("examine-dialog").open:
+        return
     ids = drained_ids()
     prev, nxt = el("examine-prev"), el("examine-next")
     prev.disabled = nxt.disabled = len(ids) < 2
@@ -994,7 +1165,7 @@ def render_dmin_table():
     body = el("dmin-table").querySelector("tbody")
     ids = drained_ids()
     if not ids:
-        body.innerHTML = '<tr class="cal-table__empty"><td colspan="8">Drained tests appear here after the CSL is fitted.</td></tr>'
+        body.innerHTML = '<tr class="cal-table__empty"><td colspan="9">Drained tests appear here after the CSL is fitted.</td></tr>'
         return
     rows = []
     for k, tid in enumerate(ids):
@@ -1009,7 +1180,9 @@ def render_dmin_table():
             f'<td>{esc(tid)}</td><td class="num">{fmt(v["r"]["psi"].iloc[0], 4)}</td>'
             f'<td class="num">{fmt(pk and pk["Dmin"], 4)}</td><td class="num">{fmt(pk and pk["eta_max"], 4)}</td>'
             f'<td class="num">{fmt(pk and pk["psi_at_Dmin"], 4)}</td>'
-            f'<td class="num">{fmt(pk and pk["strain_at_Dmin"], 2)}</td><td class="num">{fmt(pk and pk["strain_at_eta_max"], 2)}</td></tr>')
+            f'<td class="num">{fmt(pk and pk["strain_at_Dmin"], 2)}</td><td class="num">{fmt(pk and pk["strain_at_eta_max"], 2)}</td>'
+            f'<td><button type="button" class="reset-button cal-plots-btn" data-plots '
+            f'aria-label="Show plots for {esc(tid)}">Show plots</button></td></tr>')
     body.innerHTML = "".join(rows)
 
 
@@ -1070,7 +1243,7 @@ def render_plast_fit():
 def step3_decision(tid):
     if not any(c["tid"] == tid for c in S.points):
         return "not a candidate"
-    return "accepted" if S.accepted.get(tid, True) else "rejected"
+    return S.decision.get(tid, "unreviewed")
 
 
 def mtc_checks():
@@ -1080,60 +1253,6 @@ def mtc_checks():
             continue
         rows.append({"tid": tid, "type": v["type"], "decision": step3_decision(tid), **pc.late_check(v["r"], v["type"])})
     return rows
-
-
-def render_mtc_check():
-    body = el("mtc-check").querySelector("tbody")
-    checks = mtc_checks() if S.plast else []
-    m = S.adopted["m"] if S.adopted else float("nan")
-    if not checks:
-        body.innerHTML = '<tr class="cal-table__empty"><td colspan="8">No loose drained or undrained tests to check against.</td></tr>'
-        el("mtc-check-summary").textContent = ""
-    else:
-        rows = []
-        for c in checks:
-            cls = "badge--open" if c["decision"] == "accepted" else "badge--soon"
-            rows.append(
-                f'<tr><td>{esc(c["tid"])}</td><td>{c["type"]}</td><td class="num">{fmt(c["eta_last"], 3)}</td>'
-                f'<td class="num">{fmt(c["eta_late_median"], 3)}</td><td class="num">{fmt(c["eta_late_range"], 3)}</td>'
-                f'<td class="num">{fmt(c["D_late_median"], 3) if c["type"] == "CID" else "n/a"}</td>'
-                f'<td class="num">{fmt(c["eta_last"] - m, 3)}</td>'
-                f'<td><span class="badge {cls}">{esc(c["decision"])}</span></td></tr>')
-        body.innerHTML = "".join(rows)
-        acc = [c["eta_last"] for c in checks if c["decision"] == "accepted"]
-        el("mtc-check-summary").textContent = (
-            f"Median last q/p′ of the {len(acc)} test(s) accepted in step 3: {float(np.median(acc)):.3f}. "
-            "Review each test before relying on it." if acc
-            else "No test end points were accepted in step 3, so these values are candidate checks only.")
-
-    if not S.plast:
-        return
-    loose = [t for t, v in S.plast.items() if v["type"] == "CID" and not (S.dense.get(t) and v["peak"])]
-    ciu = [t for t, v in S.plast.items() if v["type"] == "CIU"]
-    palette = ["#1e293b", "#475569", "#2563eb", "#0f766e", "#7c3aed", "#b45309", "#be123c", "#64748b"]
-    e1_axis = axis("Axial strain, &epsilon;<sub>1</sub> (%)")
-    m_shape = [hline(m, INK, "dash")] if core.finite(m) else []
-    if loose:
-        draw("plot-loose-eta",
-             [line(S.plast[t]["r"]["e1"], S.plast[t]["r"]["eta"], t, color=palette[k % len(palette)], width=1.5) for k, t in enumerate(loose)],
-             e1_axis, axis("Stress ratio, &eta;"), title=f"Loose CID: &eta; &ndash; &epsilon;<sub>1</sub> &middot; dashed: M<sub>tc</sub> = {m:.3f}",
-             legend=True, shapes=m_shape)
-        draw("plot-loose-d",
-             [line(S.plast[t]["r"]["e1"], S.plast[t]["r"]["D"], t, color=palette[k % len(palette)], width=1.2) for k, t in enumerate(loose)],
-             e1_axis, axis("Measured dilatancy, D", range=[-0.65, 0.35]),
-             title="Loose CID: does D stay near 0? (axis clipped)", legend=True, shapes=[hline(0, INK, "dash")])
-    else:
-        clear_plot("plot-loose-eta")
-        clear_plot("plot-loose-d")
-    if ciu:
-        traces = [line(S.plast[t]["r"]["p"], S.plast[t]["r"]["q"], t, color=palette[k % len(palette)], width=1.5) for k, t in enumerate(ciu)]
-        if core.finite(m):
-            pmax = max(float(S.plast[t]["r"]["p"].max()) for t in ciu) * 1.08
-            traces.append(line([0, pmax], [0, m * pmax], f"q = M<sub>tc</sub> p′ ({m:.3f})", color=INK, dash="dash"))
-        draw("plot-ciu-pq", traces, axis("Mean effective stress, p&prime; (kPa)", rangemode="tozero"),
-             axis("Deviator stress, q (kPa)", rangemode="tozero"), title="CIU: effective stress paths", legend=True)
-    else:
-        clear_plot("plot-ciu-pq")
 
 
 def set_adopted(m=None, n=None, chi=None, source=None):
@@ -1150,7 +1269,6 @@ def set_adopted(m=None, n=None, chi=None, source=None):
         S.adopted["chi"] = chi
     sync_adopted_inputs(skip=source)
     render_plast_fit()
-    render_mtc_check()
 
 
 def _num(event):
@@ -1186,14 +1304,12 @@ def on_chi(event):
 def on_plast_reset(event):
     S.sig4 = None
     refit_plasticity()
-    render_mtc_check()
 
 
 def set_dense(tid, use):
     S.dense[tid] = use
     refit_plasticity()
     render_examine()
-    render_mtc_check()
 
 
 @when("change", "#examine-accept")
@@ -1216,10 +1332,15 @@ def on_dense_row(event):
     if event.target.tagName == "INPUT":
         return
     tr = event.target.closest("tr[data-index]")
-    if tr is not None:
-        S.examine = int(tr.dataset.index)
+    if tr is None:
+        return
+    S.examine = int(tr.dataset.index)
+    if event.target.closest("[data-plots]") is not None:
+        dialog = el("examine-dialog")
+        if not dialog.open:
+            dialog.showModal()
         render_examine()
-        render_dmin_table()
+    render_dmin_table()
 
 
 def step_examine(delta):
@@ -1555,6 +1676,26 @@ def render_trial_plots():
          shapes=(shapes or []) + [hline(0)])
     if record and record["status"] != "OK":
         el("trial-run-status").textContent = record["message"]
+
+
+_resize_timer = [None]
+
+
+def _redraw_trial_plots_after_resize(*_):
+    _resize_timer[0] = None
+    if not el("step-5").hidden:
+        render_trial_plots()
+
+
+def _on_window_resize(event):
+    """The floating plots' height depends on the window height, so redraw them once resizing stops."""
+    if _resize_timer[0] is not None:
+        window.clearTimeout(_resize_timer[0])
+    _resize_timer[0] = window.setTimeout(_resize_proxy, 250)
+
+
+_resize_proxy = create_proxy(_redraw_trial_plots_after_resize)
+window.addEventListener("resize", create_proxy(_on_window_resize))
 
 
 def render_state_table():
@@ -2020,7 +2161,9 @@ def on_export_report(event):
     lines.append("STEP 3: CSL")
     lines.append("  " + csl_note())
     if S.fit and S.fit.get("semi_log"):
-        lines.append(f"  Fitted to {S.fit['n']} accepted points.")
+        lines.append(f"  Fitted to {S.fit['n']} accepted points." if S.fit_basis == "accepted" else
+                     f"  Provisional fit through {S.fit['n']} candidate points not rejected "
+                     f"(fewer than {MIN_ACCEPTED} accepted).")
     lines += ["", "STEP 4: PLASTICITY"]
     if S.adopted:
         lines.append(f"  Mtc = {S.adopted['m']:.4f}, N = {S.adopted['n']:.4f}, chi_tc = {S.adopted['chi']:.4f}"

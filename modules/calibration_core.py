@@ -587,7 +587,7 @@ def fit_models(points: list[dict], pref: float = PREF_DEFAULT) -> dict:
         ca, cb, cc = fit_curved(p, e, pref)
         out["curved"] = {"Ca": ca, "Cb": cb, "Cc": cc, **_stats(e, curved_e(p, ca, cb, cc, pref), 3)}
     else:
-        out["messages"].append("The curved CSL needs at least four accepted points.")
+        out["messages"].append("The curved CSL needs at least four points.")
 
     out["M_end"], out["M_rmse"] = endpoint_M(p, q)
     return out
@@ -614,14 +614,18 @@ def norsand_csl(fit: dict, model: str) -> dict:
 # --------------------------------------------------------------------------------------
 # Reports
 # --------------------------------------------------------------------------------------
-def candidates_csv(points: list[dict], accepted: dict, fit: dict | None) -> str:
+def candidates_csv(points: list[dict], decision: dict, fit: dict | None, used=(), reasons=None) -> str:
+    """One row per candidate point. decision maps test ID to unreviewed / accepted / rejected."""
+    reasons = reasons or {}
     rows = []
     for c in points:
         row = {
-            "test_id": c["tid"], "type": c["type"], "accepted": bool(accepted.get(c["tid"])),
-            "e1_end_pct": c["e1"], "p_end_kPa": c["p"], "q_end_kPa": c["q"], "e_end": c["e"],
-            "eta_end": c["eta"], "D_end": c["D_end"], "q_change_last2pct": c["dq_pct"],
-            "p_change_last2pct": c["dp_pct"], "check": c["check"],
+            "test_id": c["tid"], "type": c["type"], "decision": decision.get(c["tid"], "unreviewed"),
+            "used_in_fit": c["tid"] in used,
+            "selected_row": c.get("idx", 0) + 1, "rows_available": c.get("n", ""),
+            "e1_pct": c["e1"], "p_kPa": c["p"], "q_kPa": c["q"], "e": c["e"],
+            "eta": c["eta"], "D": c["D_end"], "q_change_prev2pct": c["dq_pct"],
+            "p_change_prev2pct": c["dp_pct"], "check": c["check"], "reason": reasons.get(c["tid"], ""),
         }
         if fit and fit.get("semi_log"):
             row["e_pred_semi_log"] = float(csl_values(c["p"], fit, "semi_log"))
@@ -631,8 +635,9 @@ def candidates_csv(points: list[dict], accepted: dict, fit: dict | None) -> str:
     return pd.DataFrame(rows).to_csv(index=False)
 
 
-def summary_text(built: dict, mapping: dict, points: list[dict], accepted: dict,
-                 excluded: dict, fit: dict | None, model: str) -> str:
+def summary_text(built: dict, mapping: dict, points: list[dict], decision: dict,
+                 excluded: dict, fit: dict | None, model: str, used=(), basis=None, reasons=None) -> str:
+    reasons = reasons or {}
     tests = built["tests"]
     lines = [
         "NORSAND CALIBRATION, STEPS 1 TO 3: DATA REVIEW AND PROVISIONAL CSL FIT", "",
@@ -642,15 +647,22 @@ def summary_text(built: dict, mapping: dict, points: list[dict], accepted: dict,
         "Column mapping: " + ", ".join(f"{col} -> {key}" for key, col in mapping.items() if col),
         "",
         "ASSUMPTION USED HERE",
-        "The final kept point of each test is the candidate critical-state point.",
-        "Whether critical state was reached was decided by the user, point by point.",
+        "Each test starts with its final kept row as a provisional candidate critical-state point.",
+        "The user may choose another recorded row, and accepts or rejects each test.",
+        "Accepted points control the CSL once at least four are accepted; until then the fit is",
+        "provisional and uses every candidate that is not rejected.",
+        "",
+        "Fit basis: " + ("accepted points only" if basis == "accepted" else "provisional"),
         "",
     ]
     lines.append("CANDIDATE POINTS")
     for c in points:
-        flag = "accepted" if accepted.get(c["tid"]) else "rejected"
-        lines.append(f"  {c['tid']} ({c['type']}): e1 = {c['e1']:.3f} %, p' = {c['p']:.2f} kPa, "
+        flag = decision.get(c["tid"], "unreviewed") + (", used in fit" if c["tid"] in used else "")
+        row = f"row {c.get('idx', 0) + 1} of {c.get('n', '?')}, "
+        lines.append(f"  {c['tid']} ({c['type']}): {row}e1 = {c['e1']:.3f} %, p' = {c['p']:.2f} kPa, "
                      f"q = {c['q']:.2f} kPa, e = {c['e']:.4f}  [{flag}]")
+        if reasons.get(c["tid"]):
+            lines.append(f"      reason: {reasons[c['tid']]}")
     ex = {t: r for t, r in excluded.items() if r}
     if ex:
         lines.append("")

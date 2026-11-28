@@ -231,45 +231,6 @@
       padding: 2px 7px;
     }
 
-    /* ---------- Small flow strip (e.g. Upload > Detect > Confirm) ---------- */
-    .cal-flow {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px 0;
-      list-style: none;
-      margin: 0 0 24px;
-      padding: 0;
-    }
-
-    .cal-flow li {
-      position: relative;
-      font-family: var(--font-ui);
-      font-size: 12px;
-      padding: 4px 10px;
-      border: 1px solid var(--color-border);
-      border-radius: 999px;
-      background: var(--color-panel);
-      color: var(--color-text-muted);
-    }
-
-    .cal-flow li + li {
-      margin-left: 20px;
-    }
-
-    .cal-flow li + li::before {
-      content: "\203A";
-      position: absolute;
-      left: -14px;
-      color: var(--color-text-faint);
-    }
-
-    .cal-flow li.is-here {
-      border-color: var(--color-accent);
-      color: var(--color-accent);
-      font-weight: 700;
-    }
-
     /* ---------- Workspace (controls, tables, plots) ---------- */
     .cal-workspace {
       display: grid;
@@ -497,18 +458,46 @@
       min-width: 84px;
     }
 
-    .cal-mapping-actions {
+    .cal-derived-toggle {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
-      gap: 12px;
+      gap: 8px;
       margin-top: 12px;
-    }
-
-    .cal-mapping-status {
       font-family: var(--font-ui);
       font-size: 12.5px;
-      color: rgba(21, 128, 61, 1);
+      color: var(--color-text-muted);
+    }
+
+    .cal-preview-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 18px;
+      margin-bottom: 10px;
+    }
+
+    .cal-preview-controls label {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-family: var(--font-ui);
+      font-size: 12px;
+      color: var(--color-text-muted);
+    }
+
+    .cal-preview-controls select {
+      padding: 5px 7px;
+      border: 1px solid var(--color-border);
+      border-radius: 6px;
+      background: var(--color-bg);
+      color: var(--color-text);
+      font-family: var(--font-ui);
+      font-size: 12.5px;
+    }
+
+    .cal-preview-controls select:focus {
+      outline: none;
+      border-color: var(--color-accent);
+      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
     }
 
     /* ---------- Step 2: test cards ---------- */
@@ -746,7 +735,128 @@
       width: 100%;
     }
 
-    /* ---------- Step 3: CSL result cards ---------- */
+    /* ---------- Step 3: candidate review and CSL result cards ---------- */
+    .cal-radio-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .cal-radio-row .cal-radio {
+      margin-bottom: 0;
+    }
+
+    .cal-info-btn--sm {
+      width: 20px;
+      height: 20px;
+      font-size: 12px;
+    }
+
+    .cal-csl-card {
+      margin: 0 0 10px;
+    }
+
+    .cal-csl-card[hidden] {
+      display: none;
+    }
+
+    /* Candidate table and e-log p' chart side by side; "Expand table" shows every column, chart below. */
+    .cal-cand-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 16px;
+    }
+
+    .cal-cand-head .reset-button {
+      width: auto;
+      margin: 0;
+      padding: 7px 14px;
+    }
+
+    .cal-cand-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .cal-cand-layout .cal-cand-table {
+      max-height: 458px;
+      overflow-y: auto;
+    }
+
+    .cal-cand-layout:not(.is-expanded) .cal-col-extra {
+      display: none;
+    }
+
+    .cal-cand-layout.is-expanded {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .cal-cand-layout.is-expanded .cal-cand-table {
+      max-height: none;
+    }
+
+    @media (max-width: 900px) {
+      .cal-cand-layout {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    /* Step 3 review box: a decision scrolls back to its top, just below the sticky progress bar. */
+    .cal-review-box {
+      scroll-margin-top: calc(var(--header-height) + var(--cal-progress-h, 84px) + 12px);
+    }
+
+    /* Step 3 decision buttons: the current decision is shown pressed. */
+    .cal-decision-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .cal-decision {
+      padding: 8px 14px;
+      border: 1.5px solid var(--color-border);
+      border-radius: 6px;
+      background: var(--color-bg);
+      color: var(--color-text);
+      font-family: var(--font-ui);
+      font-size: 13px;
+      cursor: pointer;
+      transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+    }
+
+    .cal-decision:disabled {
+      opacity: .5;
+      cursor: default;
+    }
+
+    .cal-decision--accepted { border-color: rgba(21, 128, 61, .55); color: rgb(21, 128, 61); }
+    .cal-decision--rejected { border-color: rgba(185, 28, 28, .5); color: rgb(185, 28, 28); }
+    .cal-decision--unreviewed { color: var(--color-text-muted); }
+
+    .cal-decision:not(:disabled):hover { border-color: currentColor; }
+
+    .cal-decision--accepted[aria-pressed="true"] { background: rgb(21, 128, 61); border-color: rgb(21, 128, 61); color: #fff; }
+    .cal-decision--rejected[aria-pressed="true"] { background: rgb(185, 28, 28); border-color: rgb(185, 28, 28); color: #fff; }
+    .cal-decision--unreviewed[aria-pressed="true"] { background: var(--color-text-muted); border-color: var(--color-text-muted); color: #fff; }
+
+    .cal-metric {
+      margin-top: 8px;
+      padding: 8px 10px;
+      background: var(--color-panel);
+      border: 1px solid var(--color-border);
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.8;
+      color: var(--color-text-muted);
+    }
+
     .cal-fit-cards {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
@@ -784,6 +894,89 @@
       align-items: start;
     }
 
+    /* Step 4: one drained test at a time, in a pop-up. */
+    .cal-dialog {
+      width: min(1180px, calc(100vw - 32px));
+      max-height: calc(100vh - 32px);
+      padding: 16px 20px 20px;
+      border: 1px solid var(--color-border);
+      border-radius: 10px;
+      background: var(--color-bg);
+      color: var(--color-text);
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+    }
+
+    .cal-dialog::backdrop {
+      background: rgba(15, 23, 42, 0.45);
+    }
+
+    .cal-dialog__head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 16px;
+      margin-bottom: 12px;
+    }
+
+    .cal-dialog__title {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 15px;
+    }
+
+    .cal-dialog__close {
+      margin-left: auto;
+      width: 32px;
+      height: 32px;
+      border: 1px solid var(--color-border);
+      border-radius: 6px;
+      background: transparent;
+      color: var(--color-text-muted);
+      font-size: 20px;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .cal-dialog__close:hover {
+      color: var(--color-text);
+      border-color: var(--color-accent);
+    }
+
+    .cal-plots-btn {
+      width: auto;
+      margin: 0;
+      padding: 3px 10px;
+    }
+
+    /* Step 4: adopted values directly under the two fit plots. */
+    .cal-adopted {
+      margin-top: 12px;
+    }
+
+    .cal-adopted__head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 10px;
+    }
+
+    .cal-adopted__head .reset-button {
+      width: auto;
+      margin: 0 0 0 auto;
+      padding: 6px 12px;
+    }
+
+    .cal-adopted__grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+      gap: 0 24px;
+      align-items: center;
+    }
+
+    .cal-ls-box {
+      max-width: none;
+    }
+
     /* ---------- Step 5: controls left, plots right ---------- */
     .cal-tune {
       display: grid;
@@ -800,6 +993,32 @@
 
     .cal-tune__controls .param-group {
       margin: 0;
+    }
+
+    /* Step 5: the test bar and four plots stay in view (below the site header and progress bar)
+       while sections a to e scroll past, and stop at the end of those sections. */
+    .cal-tune__float {
+      position: sticky;
+      top: calc(var(--header-height) + var(--cal-progress-h, 84px) + 12px);
+      max-height: calc(100vh - var(--header-height) - var(--cal-progress-h, 84px) - 24px);
+      overflow-x: hidden;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+
+    .cal-trial-panel {
+      margin: 0 0 8px;
+      padding-top: 12px;
+      padding-bottom: 12px;
+    }
+
+    .cal-trial-panel .cal-inline-buttons button {
+      padding: 7px 12px;
+      font-size: 13px;
+    }
+
+    .cal-plot--compact {
+      min-height: 228px;
     }
 
     .cal-slider {
@@ -898,6 +1117,14 @@
       .cal-examine {
         grid-template-columns: 1fr;
       }
+
+      /* One column: nothing to float beside, so the test bar and plots simply come first. */
+      .cal-tune__float {
+        order: -1;
+        position: static;
+        max-height: none;
+        overflow: visible;
+      }
     }
 
     @media (max-width: 700px) {
@@ -956,16 +1183,6 @@
         </dl>
         <p class="cal-lead">Missing quantities are calculated where possible, so you only need to provide enough columns to describe each test.</p>
 
-        <ol class="cal-flow" aria-label="Import stages">
-          <li class="is-here">Upload</li>
-          <li>Detect columns</li>
-          <li>Confirm mapping</li>
-          <li>Check units and sign convention</li>
-          <li>Preview plots</li>
-          <li>Calibrate</li>
-        </ol>
-
-        <h2 class="cal-section-title">How would you like to provide your data?</h2>
         <p class="cal-engine" id="engine-status" aria-live="polite">Loading the calculation engine. This takes a few seconds the first time.</p>
         <div class="cal-methods" role="tablist" aria-label="Data input method">
           <button type="button" class="cal-method" role="tab" id="method-upload-tab" aria-selected="true" aria-controls="method-upload">
@@ -1102,62 +1319,52 @@
                 </tbody>
               </table>
             </div>
-            <div class="cal-mapping-actions">
-              <button type="button" class="run-button" id="mapping-confirm" style="width: auto; padding: 9px 16px;">&#10003; Looks correct</button>
-              <button type="button" class="reset-button" id="mapping-edit" style="width: auto; margin: 0; padding: 8px 16px;">Edit mapping</button>
-              <span class="cal-mapping-status" id="mapping-status" aria-live="polite"></span>
+            <div class="cal-derived-toggle">
+              <button type="button" class="cal-info-btn" aria-expanded="false" aria-controls="info-derived" aria-label="How missing quantities are derived">i</button>
+              <span>How missing quantities are derived</span>
             </div>
-          </div>
-
-          <div class="param-group">
-            <div class="param-group__title">Derived quantities</div>
-            <p class="cal-note">When a quantity is missing, it is calculated from the others.</p>
-            <p class="cal-formula">q = &sigma;&prime;<sub>1</sub> &minus; &sigma;&prime;<sub>3</sub></p>
-            <p class="cal-formula">p&prime; = (&sigma;&prime;<sub>1</sub> + 2&sigma;&prime;<sub>3</sub>) / 3</p>
-            <p class="cal-formula">&sigma;&prime; = &sigma; &minus; u, when total stresses and pore pressure are given</p>
-            <p class="cal-formula">e = e<sub>0</sub> &minus; (1 + e<sub>0</sub>) &epsilon;<sub>v</sub>, from e<sub>0</sub> and volumetric strain</p>
-          </div>
-
-          <div class="param-group">
-            <div class="param-group__title">Units and sign convention</div>
-            <div class="param-field">
-              <label for="unit-stress">Stress units</label>
-              <select id="unit-stress" name="unit-stress">
-                <option value="kpa">kPa</option>
-                <option value="mpa">MPa</option>
-              </select>
-            </div>
-            <div class="param-field">
-              <label for="unit-strain">Strain given as</label>
-              <select id="unit-strain" name="unit-strain">
-                <option value="pct">Percent</option>
-                <option value="decimal">Decimal</option>
-              </select>
-            </div>
-            <p class="cal-note">The sign convention applies to axial strain and stresses. Volumetric strain has its own setting.</p>
-            <div class="param-field">
-              <label for="sign-convention">Sign convention</label>
-              <select id="sign-convention" name="sign-convention">
-                <option value="compression">Compression positive</option>
-                <option value="tension">Tension positive</option>
-              </select>
-            </div>
-            <div class="param-field">
-              <label for="epsv-sign">Volumetric strain</label>
-              <select id="epsv-sign" name="epsv-sign">
-                <option value="contraction">Contraction positive</option>
-                <option value="dilation">Dilation positive</option>
-              </select>
+            <div class="cal-info" id="info-derived" hidden>
+              <p class="cal-note" style="margin-top: 0;">When a quantity is missing, it is calculated from the others.</p>
+              <p class="cal-formula">q = &sigma;&prime;<sub>1</sub> &minus; &sigma;&prime;<sub>3</sub></p>
+              <p class="cal-formula">p&prime; = (&sigma;&prime;<sub>1</sub> + 2&sigma;&prime;<sub>3</sub>) / 3</p>
+              <p class="cal-formula">&sigma;&prime; = &sigma; &minus; u, when total stresses and pore pressure are given</p>
+              <p class="cal-formula">e = e<sub>0</sub> &minus; (1 + e<sub>0</sub>) &epsilon;<sub>v</sub>, from e<sub>0</sub> and volumetric strain</p>
             </div>
           </div>
 
           <div class="param-group cal-wide">
             <div class="param-group__title">Data preview</div>
-            <p class="cal-note">The first rows of each test, after unit conversion and derived quantities.</p>
+            <div class="cal-preview-controls">
+              <label>Stress units
+                <select id="unit-stress" name="unit-stress">
+                  <option value="kpa">kPa</option>
+                  <option value="mpa">MPa</option>
+                </select>
+              </label>
+              <label>Strain given as
+                <select id="unit-strain" name="unit-strain">
+                  <option value="pct">Percent</option>
+                  <option value="decimal">Decimal</option>
+                </select>
+              </label>
+              <label>Axial strain and stresses
+                <select id="sign-convention" name="sign-convention">
+                  <option value="compression">Compression positive</option>
+                  <option value="tension">Tension positive</option>
+                </select>
+              </label>
+              <label>Volumetric strain
+                <select id="epsv-sign" name="epsv-sign">
+                  <option value="contraction">Contraction positive</option>
+                  <option value="dilation">Dilation positive</option>
+                </select>
+              </label>
+            </div>
+            <p class="cal-note">Set these to match your file. The preview shows the first rows of each test in your units, with derived quantities filled in and signs converted to compression and contraction positive.</p>
             <div class="cal-table-wrap">
               <table class="cal-table" id="data-preview">
                 <thead>
-                  <tr><th>Test ID</th><th>&epsilon;<sub>1</sub> (%)</th><th>q (kPa)</th><th>p&prime; (kPa)</th><th>&epsilon;<sub>v</sub> (%)</th><th>&Delta;u (kPa)</th><th>e</th></tr>
+                  <tr><th>Test ID</th><th>&epsilon;<sub>1</sub> <span data-unit="strain">(%)</span></th><th>q <span data-unit="stress">(kPa)</span></th><th>p&prime; <span data-unit="stress">(kPa)</span></th><th>&epsilon;<sub>v</sub> <span data-unit="strain">(%)</span></th><th>&Delta;u <span data-unit="stress">(kPa)</span></th><th>e</th></tr>
                 </thead>
                 <tbody>
                   <tr class="cal-table__empty"><td colspan="7">A preview appears here after data is imported.</td></tr>
@@ -1211,7 +1418,7 @@
           <dt>Why are we doing it?</dt>
           <dd>A misread column or a faulty test pulls every later parameter in the wrong direction.</dd>
         </dl>
-        <p class="cal-lead">Click a test to see its plots. Confirm the data were interpreted correctly before moving on.</p>
+        <p class="cal-lead">Click a test to see its plots and check the data were interpreted correctly before moving on.</p>
 
         <div class="cal-test-cards" id="test-cards">
           <!-- Example cards. The calibration script replaces these with one card per imported test. -->
@@ -1242,33 +1449,7 @@
           <div class="cal-plot" id="review-vol"><span class="cal-plot__title">&epsilon;<sub>v</sub> &ndash; &epsilon;<sub>1</sub> or &Delta;u &ndash; &epsilon;<sub>1</sub></span><span>Volume change for CID, pore pressure for CIU</span></div>
           <div class="cal-plot" id="review-e-logp"><span class="cal-plot__title">e &ndash; log p&prime;</span><span>Void ratio path</span></div>
         </div>
-
-        <div class="cal-workspace" style="margin-top: 16px;">
-          <div class="param-group">
-            <div class="param-group__title">Exclude part of this test</div>
-            <p class="cal-note">Use this for unreliable intervals, such as data after a shear band formed. Excluded data is kept and greyed out, never deleted. The CSL candidate in step 3 is the last point that is not excluded.</p>
-            <p class="cal-note" id="exclude-list">Nothing excluded from this test.</p>
-            <div class="param-field">
-              <label for="exclude-from">From &epsilon;<sub>1</sub></label>
-              <input type="number" id="exclude-from" name="exclude-from" step="any">
-              <span class="param-unit">%</span>
-            </div>
-            <div class="param-field">
-              <label for="exclude-to">To &epsilon;<sub>1</sub></label>
-              <input type="number" id="exclude-to" name="exclude-to" step="any">
-              <span class="param-unit">%</span>
-            </div>
-            <div class="cal-inline-buttons">
-              <button type="button" class="download-button" id="exclude-add">Exclude range</button>
-              <button type="button" class="reset-button" id="exclude-clear">Clear</button>
-            </div>
-          </div>
-          <div class="param-group">
-            <div class="param-group__title">Confirm</div>
-            <label class="cal-checkbox"><input type="checkbox" id="review-confirm"> <span>The data were interpreted correctly for all included tests.</span></label>
-            <p class="cal-note">If a plot looks wrong, go back to step 1 and check the column mapping, units and sign convention.</p>
-          </div>
-        </div>
+        <p class="cal-note" style="margin-top: 12px;">If a plot looks wrong, go back to step 1 and check the column mapping, units and sign convention.</p>
 
         <div class="cal-pager">
           <button type="button" class="reset-button" data-nav="prev">Back</button>
@@ -1293,30 +1474,54 @@
             <div class="equation">&psi; = e &minus; e<sub>c</sub>(p&prime;)</div>
           </dd>
         </dl>
-        <p class="cal-lead">The last point of each included test is the candidate. Accept it only if the test has levelled off. Accepted points are used to fit the line, and the fit updates as you accept or reject points.</p>
+        <p class="cal-lead">Each test starts with its final recorded row as a <em>provisional</em> candidate, not a confirmed critical state. You can move the candidate to any recorded row. Until you accept at least four points, the CSL is a provisional fit through every candidate you have not rejected. After that, only accepted points are used.</p>
 
-        <h2 class="cal-section-title">Select and confirm critical-state points</h2>
-        <p class="cal-warning">A test that ends at 20% strain has not necessarily reached critical state. Accept a point only when q, p&prime; and the volume or pore pressure have stopped changing, and the dilatancy D is close to zero.</p>
-        <div class="cal-table-wrap">
-          <table class="cal-table" id="csl-candidates">
-            <thead>
-              <tr><th>Accept</th><th>Test ID</th><th>&epsilon;<sub>1</sub> (%)</th><th>p&prime; (kPa)</th><th>q (kPa)</th><th>e</th><th>D at end</th><th>Change in q over last 2%</th><th>Check</th></tr>
-            </thead>
-            <tbody>
-              <tr class="cal-table__empty"><td colspan="9">One candidate point per test appears here.</td></tr>
-            </tbody>
-          </table>
+        <h2 class="cal-section-title">Select candidate critical-state points</h2>
+        <p class="cal-warning">A test that ends at 20% strain has not necessarily reached critical state. Check that stress and void ratio stabilise over continued shearing. For drained tests, D should <em>stay</em> close to zero, not just cross zero once. For undrained tests, constant volume is imposed, so it is not proof of critical state.</p>
+        <div class="param-group cal-review-box" id="cs-box">
+          <div class="cal-trial-bar">
+            <label for="cs-test" class="cal-subhead" style="margin: 0;">Choose a test</label>
+            <select id="cs-test" class="cal-select"><option value="">No tests yet</option></select>
+            <span class="cal-note" id="cs-meta" style="margin: 0;"></span>
+          </div>
+          <div class="cal-plot-grid" style="margin-top: 12px;">
+            <div class="cal-plot" id="csl-check-eta"><span class="cal-plot__title">q/p&prime; &ndash; &epsilon;<sub>1</sub></span><span>Stress ratio history</span></div>
+            <div class="cal-plot" id="csl-check-d"><span class="cal-plot__title">D &ndash; &epsilon;<sub>1</sub></span><span>Dilatancy history (p&prime; for undrained tests)</span></div>
+          </div>
+          <p class="cal-note" style="margin-top: 20px;">Dark line: full laboratory history. Red line: the selected candidate row. Shaded: the 2% of strain before it. Dashed line: D = 0. These plots are diagnostic, not pass/fail tests.</p>
+          <label for="cs-point" class="cal-subhead" style="display: block;">Selected point along the recorded history</label>
+          <input type="range" id="cs-point" min="0" max="0" step="1" value="0" style="width: 100%;" disabled>
+          <div class="cal-metric" id="cs-values">&ndash;</div>
+          <div class="cal-inline-buttons" style="margin-top: 10px;">
+            <button type="button" class="reset-button" id="cs-last" disabled>Restore last recorded point</button>
+          </div>
+          <label for="cs-reason" class="cal-subhead" style="display: block; margin-top: 12px;">Reason / supporting evidence</label>
+          <textarea class="cal-textarea" id="cs-reason" style="min-height: 56px;" placeholder="Example: sustained late D near zero, stable q and p&prime;, and stable void ratio; or still dilating" disabled></textarea>
+          <div class="cal-subhead" id="cs-decision-label" style="margin-top: 12px;">Decision <span class="cal-note" style="margin: 0; font-weight: 400;">&middot; choosing one moves to the next test</span></div>
+          <div class="cal-decision-buttons" id="cs-decision" role="group" aria-labelledby="cs-decision-label">
+            <button type="button" class="cal-decision cal-decision--accepted" data-decision="accepted" aria-pressed="false" disabled>Accept as critical state</button>
+            <button type="button" class="cal-decision cal-decision--rejected" data-decision="rejected" aria-pressed="false" disabled>Reject this test for the CSL</button>
+            <button type="button" class="cal-decision cal-decision--unreviewed" data-decision="unreviewed" aria-pressed="false" disabled>Leave unreviewed (provisional)</button>
+          </div>
+          <p class="cal-note" id="cs-count" aria-live="polite" style="margin: 10px 0 0;"></p>
         </div>
 
-        <div class="cal-plot-grid" style="margin-top: 16px;">
-          <div class="cal-plot cal-plot--tall cal-wide" id="csl-e-logp"><span class="cal-plot__title">e &ndash; log p&prime;</span><span>All tests together. Click a point to accept or reject it.</span></div>
+        <div class="cal-cand-head">
+          <h2 class="cal-section-title">All candidate points</h2>
+          <button type="button" class="reset-button" id="cand-expand" aria-expanded="false" aria-controls="cand-layout">Expand table</button>
         </div>
-
-        <h2 class="cal-section-title">Has the test reached critical state?</h2>
-        <p class="cal-note">Click a row in the table above to choose the test. Both plots should level off in the shaded last 2% of strain.</p>
-        <div class="cal-plot-grid">
-          <div class="cal-plot" id="csl-check-d"><span class="cal-plot__title">D &ndash; &epsilon;<sub>1</sub></span><span>Dilatancy should approach zero</span></div>
-          <div class="cal-plot" id="csl-check-q"><span class="cal-plot__title">q &ndash; &epsilon;<sub>1</sub></span><span>Stress should stop changing</span></div>
+        <div class="cal-cand-layout" id="cand-layout">
+          <div class="cal-table-wrap cal-cand-table">
+            <table class="cal-table" id="csl-candidates">
+              <thead>
+                <tr><th>Decision</th><th>Test ID</th><th class="cal-col-extra">Row</th><th class="cal-col-extra">&epsilon;<sub>1</sub> (%)</th><th>p&prime; (kPa)</th><th class="cal-col-extra">q (kPa)</th><th>e</th><th class="cal-col-extra">D</th><th class="cal-col-extra">Change in q over previous 2%</th><th>Check</th></tr>
+              </thead>
+              <tbody>
+                <tr class="cal-table__empty"><td colspan="10">One candidate point per test appears here.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="cal-plot cal-plot--tall" id="csl-e-logp"><span class="cal-plot__title">e &ndash; log p&prime;</span><span>All tests together. Click a point or a table row to review that test.</span></div>
         </div>
 
         <h2 class="cal-section-title">CSL model</h2>
@@ -1325,8 +1530,32 @@
             <div class="param-group__title">Fit settings</div>
             <fieldset class="cal-radio-group">
               <legend>CSL model</legend>
-              <label class="cal-radio"><input type="radio" name="csl-model" value="semi_log"> <span>Semi-log</span></label>
-              <label class="cal-radio"><input type="radio" name="csl-model" value="curved"> <span>Curved</span></label>
+              <div class="cal-radio-row">
+                <label class="cal-radio"><input type="radio" name="csl-model" value="semi_log"> <span>Semi-log</span></label>
+                <button type="button" class="cal-info-btn cal-info-btn--sm" aria-expanded="false" aria-controls="csl-card-semilog" aria-label="Semi-log CSL fit details">i</button>
+              </div>
+              <div class="param-group cal-csl-card" id="csl-card-semilog" hidden>
+                <div class="param-group__title">Semi-log</div>
+                <p class="cal-formula">e<sub>c</sub> = &Gamma; &minus; &lambda; log<sub>10</sub>(p&prime;/<span id="fit-pref-semilog">p_ref</span>)</p>
+                <div class="param-field"><label>&Gamma; at p<sub>ref</sub></label><output class="cal-output" id="fit-gamma">&ndash;</output></div>
+                <div class="param-field"><label>&Gamma; at 1 kPa (NorSand input)</label><output class="cal-output" id="fit-gamma1">&ndash;</output></div>
+                <div class="param-field"><label>&lambda; (log<sub>10</sub>)</label><output class="cal-output" id="fit-lambda">&ndash;</output></div>
+                <div class="param-field"><label>R&sup2;</label><output class="cal-output" id="fit-semilog-r2">&ndash;</output></div>
+                <div class="param-field"><label>RMSE</label><output class="cal-output" id="fit-semilog-rmse">&ndash;</output></div>
+              </div>
+              <div class="cal-radio-row">
+                <label class="cal-radio"><input type="radio" name="csl-model" value="curved"> <span>Curved</span></label>
+                <button type="button" class="cal-info-btn cal-info-btn--sm" aria-expanded="false" aria-controls="csl-card-curved" aria-label="Curved CSL fit details">i</button>
+              </div>
+              <div class="param-group cal-csl-card" id="csl-card-curved" hidden>
+                <div class="param-group__title">Curved</div>
+                <p class="cal-formula">e<sub>c</sub> = C<sub>a</sub> &minus; C<sub>b</sub>(p&prime;/<span id="fit-pref-curved">p_ref</span>)<sup>C<sub>c</sub></sup></p>
+                <div class="param-field"><label>C<sub>a</sub></label><output class="cal-output" id="fit-ca">&ndash;</output></div>
+                <div class="param-field"><label>C<sub>b</sub></label><output class="cal-output" id="fit-cb">&ndash;</output></div>
+                <div class="param-field"><label>C<sub>c</sub></label><output class="cal-output" id="fit-cc">&ndash;</output></div>
+                <div class="param-field"><label>R&sup2;</label><output class="cal-output" id="fit-curved-r2">&ndash;</output></div>
+                <div class="param-field"><label>RMSE</label><output class="cal-output" id="fit-curved-rmse">&ndash;</output></div>
+              </div>
               <label class="cal-radio"><input type="radio" name="csl-model" value="both" checked> <span>Compare both</span></label>
             </fieldset>
             <div class="param-field">
@@ -1334,43 +1563,12 @@
               <input type="number" id="cal-pref" name="cal-pref" value="100" step="any">
               <span class="param-unit">kPa</span>
             </div>
-            <div class="param-field" id="csl-use-field">
-              <label for="csl-use">Use for calibration</label>
-              <select id="csl-use" name="csl-use">
-                <option value="semi_log">Semi-log</option>
-                <option value="curved">Curved</option>
-              </select>
-            </div>
             <div class="param-field">
               <label>M at the candidate points</label>
               <output class="cal-output" id="fit-mend">&ndash;</output>
             </div>
             <p class="cal-note">A rough check from q = M p&prime; through the points. M<sub>tc</sub> itself is calibrated in step 4.</p>
-            <div class="cal-inline-buttons">
-              <button type="button" class="run-button" id="fit-csl-button">Fit CSL</button>
-            </div>
             <p class="cal-note" id="fit-status" aria-live="polite" style="margin: 12px 0 0;">Accept candidate points to fit the CSL.</p>
-          </div>
-
-          <div class="cal-fit-cards">
-            <div class="param-group" id="csl-card-semilog">
-              <div class="param-group__title">Semi-log</div>
-              <p class="cal-formula">e<sub>c</sub> = &Gamma; &minus; &lambda; log<sub>10</sub>(p&prime;/<span id="fit-pref-semilog">p_ref</span>)</p>
-              <div class="param-field"><label>&Gamma; at p<sub>ref</sub></label><output class="cal-output" id="fit-gamma">&ndash;</output></div>
-              <div class="param-field"><label>&Gamma; at 1 kPa (NorSand input)</label><output class="cal-output" id="fit-gamma1">&ndash;</output></div>
-              <div class="param-field"><label>&lambda; (log<sub>10</sub>)</label><output class="cal-output" id="fit-lambda">&ndash;</output></div>
-              <div class="param-field"><label>R&sup2;</label><output class="cal-output" id="fit-semilog-r2">&ndash;</output></div>
-              <div class="param-field"><label>RMSE</label><output class="cal-output" id="fit-semilog-rmse">&ndash;</output></div>
-            </div>
-            <div class="param-group" id="csl-card-curved">
-              <div class="param-group__title">Curved</div>
-              <p class="cal-formula">e<sub>c</sub> = C<sub>a</sub> &minus; C<sub>b</sub>(p&prime;/<span id="fit-pref-curved">p_ref</span>)<sup>C<sub>c</sub></sup></p>
-              <div class="param-field"><label>C<sub>a</sub></label><output class="cal-output" id="fit-ca">&ndash;</output></div>
-              <div class="param-field"><label>C<sub>b</sub></label><output class="cal-output" id="fit-cb">&ndash;</output></div>
-              <div class="param-field"><label>C<sub>c</sub></label><output class="cal-output" id="fit-cc">&ndash;</output></div>
-              <div class="param-field"><label>R&sup2;</label><output class="cal-output" id="fit-curved-r2">&ndash;</output></div>
-              <div class="param-field"><label>RMSE</label><output class="cal-output" id="fit-curved-rmse">&ndash;</output></div>
-            </div>
           </div>
         </div>
 
@@ -1378,6 +1576,8 @@
           <button type="button" class="download-button" id="csl-download-summary">Download CSL summary (.txt)</button>
           <button type="button" class="download-button" id="csl-download-points">Download candidate points (.csv)</button>
         </div>
+
+        <p class="cal-warning" id="csl-type-error" role="alert" hidden style="margin-top: 16px;">Choose a CSL type, Semi-log or Curved, before continuing. &ldquo;Compare both&rdquo; only shows the two fits side by side; steps 4 to 6 need one CSL.</p>
 
         <div class="cal-pager">
           <button type="button" class="reset-button" data-nav="prev">Back</button>
@@ -1405,26 +1605,30 @@
         <p class="cal-lead">&psi; is calculated at every data point with the CSL accepted in step 3. Each dense drained test then gives one pair of peak values, D<sub>min</sub> and &eta;<sub>max</sub>, and those pairs give M<sub>tc</sub>, N and &chi;<sub>tc</sub>.</p>
         <p class="cal-warning" id="plast-status">Fit the CSL in step 3 first. &psi; depends on it.</p>
 
-        <ol class="cal-flow" aria-label="Calculation sequence">
-          <li>Lab data</li>
-          <li>Calculate e</li>
-          <li>CSL gives e<sub>c</sub></li>
-          <li>Calculate &psi;</li>
-          <li>Find D<sub>min</sub> and &eta;<sub>max</sub></li>
-          <li>Fit M<sub>tc</sub>, N and &chi;<sub>tc</sub></li>
-        </ol>
-
         <!-- 4A -->
-        <h2 class="cal-section-title"><span class="cal-section-title__tag">4A</span> Examine each drained test</h2>
-        <p class="cal-note">D is the measured dilatancy from Jefferies &amp; Been (2016) Eq. 9.2: the slope from row n&minus;2 to row n+2, in the order the rows were recorded, with &epsilon;<sub>q</sub> = &epsilon;<sub>1</sub> &minus; &epsilon;<sub>v</sub>/3. Nothing is smoothed, so noisy data shows up as noise. D<sub>min</sub> and &eta;<sub>max</sub> are taken separately and need not occur at the same strain.</p>
-        <div class="param-group">
-          <div class="param-group__title">
-            <span id="examine-test-name">No drained tests yet</span>
+        <h2 class="cal-section-title"><span class="cal-section-title__tag">4A</span> <span>Dense-test peak points</span></h2>
+        <p class="cal-note">Tests that start denser than critical (&psi;<sub>0</sub> &lt; 0) and dilate (D<sub>min</sub> &lt; 0) are ticked as a starting suggestion. Open a test's plots to check its peaks, and untick it if they look unreliable, for example if they are far apart or D is very noisy.</p>
+        <div class="cal-table-wrap">
+          <table class="cal-table" id="dmin-table">
+            <thead>
+              <tr><th>Use</th><th>Test</th><th>&psi;<sub>0</sub></th><th>D<sub>min</sub></th><th>&eta;<sub>max</sub></th><th>&psi; at D<sub>min</sub></th><th>&epsilon;<sub>1</sub> at D<sub>min</sub> (%)</th><th>&epsilon;<sub>1</sub> at &eta;<sub>max</sub> (%)</th><th>Plots</th></tr>
+            </thead>
+            <tbody>
+              <tr class="cal-table__empty"><td colspan="9">Drained tests appear here after the CSL is fitted.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- One drained test at a time, opened from the table's Plots button. -->
+        <dialog class="cal-dialog" id="examine-dialog" aria-labelledby="examine-test-name">
+          <div class="cal-dialog__head">
+            <span class="cal-dialog__title" id="examine-test-name">No drained tests yet</span>
             <span class="cal-test-pager">
               <button type="button" class="reset-button" id="examine-prev" disabled>&larr; Previous</button>
               <span id="examine-count">Test &ndash; of &ndash;</span>
               <button type="button" class="reset-button" id="examine-next" disabled>Next test &rarr;</button>
             </span>
+            <button type="button" class="cal-dialog__close" id="examine-close" aria-label="Close">&times;</button>
           </div>
           <div class="cal-examine">
             <div class="cal-plot-grid">
@@ -1441,92 +1645,68 @@
               <div class="param-field"><label>&psi;<sub>0</sub>, initial</label><output class="cal-output" id="examine-psi0">&ndash;</output></div>
               <div class="param-field"><label>Strain between the peaks</label><output class="cal-output" id="examine-gap">&ndash;</output></div>
               <label class="cal-checkbox" style="margin-top: 12px;"><input type="checkbox" id="examine-accept"> <span>Use as a dense test for M<sub>tc</sub>, N and &chi;<sub>tc</sub></span></label>
-              <p class="cal-note">Tests that start denser than critical (&psi;<sub>0</sub> &lt; 0) and dilate (D<sub>min</sub> &lt; 0) are ticked as a starting suggestion. Untick a test if its peaks look unreliable, for example if they are far apart or D is very noisy.</p>
               <p class="cal-note" id="examine-warnings"></p>
+              <p class="cal-note">D is the measured dilatancy from Jefferies &amp; Been (2016) Eq. 9.2: the slope from row n&minus;2 to row n+2, in recorded order, with &epsilon;<sub>q</sub> = &epsilon;<sub>1</sub> &minus; &epsilon;<sub>v</sub>/3. Nothing is smoothed. D<sub>min</sub> and &eta;<sub>max</sub> are taken separately and need not occur at the same strain.</p>
             </div>
           </div>
-        </div>
+        </dialog>
 
         <!-- 4B -->
-        <h2 class="cal-section-title"><span class="cal-section-title__tag">4B</span> <span>Dense-test peak points</span></h2>
-        <div class="cal-table-wrap">
-          <table class="cal-table" id="dmin-table">
-            <thead>
-              <tr><th>Use</th><th>Test</th><th>&psi;<sub>0</sub></th><th>D<sub>min</sub></th><th>&eta;<sub>max</sub></th><th>&psi; at D<sub>min</sub></th><th>&epsilon;<sub>1</sub> at D<sub>min</sub> (%)</th><th>&epsilon;<sub>1</sub> at &eta;<sub>max</sub> (%)</th></tr>
-            </thead>
-            <tbody>
-              <tr class="cal-table__empty"><td colspan="8">Drained tests appear here after the CSL is fitted.</td></tr>
-            </tbody>
-          </table>
+        <h2 class="cal-section-title"><span class="cal-section-title__tag">4B</span> Calculate parameters</h2>
+        <div class="cal-plot-grid">
+          <div class="cal-plot" id="plot-etamax-dmin"><span class="cal-plot__title">&eta;<sub>max</sub> &ndash; D<sub>min</sub></span><span>Intercept gives M<sub>tc</sub>, slope gives N</span></div>
+          <div class="cal-plot" id="plot-dmin-psi"><span class="cal-plot__title">D<sub>min</sub> &ndash; &psi;</span><span>Slope gives &chi;<sub>tc</sub></span></div>
         </div>
 
-        <!-- 4C -->
-        <h2 class="cal-section-title"><span class="cal-section-title__tag">4C</span> Calculate parameters</h2>
-        <div class="cal-workspace">
-          <div class="param-group">
-            <div class="param-group__title">Least squares</div>
-            <div class="param-field"><label><span class="param-symbol"><i>M<sub>tc</sub></i></span></label><output class="cal-output" id="ls-mtc">&ndash;</output></div>
-            <div class="param-field"><label><span class="param-symbol"><i>N</i></span></label><output class="cal-output" id="ls-n">&ndash;</output></div>
-            <div class="param-field"><label><span class="param-symbol"><i>&chi;<sub>tc</sub></i></span></label><output class="cal-output" id="ls-chi">&ndash;</output></div>
-            <div class="param-field"><label>RMSE of &eta;<sub>max</sub></label><output class="cal-output" id="ls-rmse-eta">&ndash;</output></div>
-            <div class="param-field"><label>RMSE of D<sub>min</sub></label><output class="cal-output" id="ls-rmse-d">&ndash;</output></div>
-            <p class="cal-formula" style="margin-top: 12px;">&eta;<sub>max</sub> = M<sub>tc</sub> &minus; (1 &minus; N) D<sub>min</sub></p>
-            <p class="cal-formula">D<sub>min</sub> = &chi;<sub>tc</sub> &psi;</p>
-            <p class="cal-note" id="plast-fit-status" aria-live="polite"></p>
+        <div class="param-group cal-adopted">
+          <div class="cal-adopted__head">
+            <div class="param-group__title" style="margin: 0;">Adopted values</div>
+            <button type="button" class="cal-info-btn cal-info-btn--sm" aria-expanded="false" aria-controls="ls-box" aria-label="Least-squares fit">i</button>
+            <span class="cal-note" style="margin: 0;">Least-squares fit</span>
+            <button type="button" class="reset-button" id="plast-reset">Reset to least squares</button>
           </div>
-
-          <div class="param-group">
-            <div class="param-group__title">Adopted values</div>
-            <p class="cal-note">Start from least squares. Changing M<sub>tc</sub> refits N for that M<sub>tc</sub>. N and &chi;<sub>tc</sub> can also be set by hand.</p>
-            <div class="param-field">
-              <label for="cal-mtc"><span class="param-symbol"><i>M<sub>tc</sub></i></span> &ndash; critical friction ratio</label>
-              <input type="number" id="cal-mtc" step="0.001">
+          <div class="cal-info cal-ls-box" id="ls-box" hidden>
+            <div class="cal-subhead" style="margin-top: 0;">Least squares</div>
+            <div class="cal-adopted__grid">
+              <div class="param-field"><label><span class="param-symbol"><i>M<sub>tc</sub></i></span></label><output class="cal-output" id="ls-mtc">&ndash;</output></div>
+              <div class="param-field"><label><span class="param-symbol"><i>N</i></span></label><output class="cal-output" id="ls-n">&ndash;</output></div>
+              <div class="param-field"><label><span class="param-symbol"><i>&chi;<sub>tc</sub></i></span></label><output class="cal-output" id="ls-chi">&ndash;</output></div>
+              <div class="param-field"><label>RMSE of &eta;<sub>max</sub></label><output class="cal-output" id="ls-rmse-eta">&ndash;</output></div>
+              <div class="param-field"><label>RMSE of D<sub>min</sub></label><output class="cal-output" id="ls-rmse-d">&ndash;</output></div>
             </div>
-            <div class="cal-slider"><span class="cal-slider__lim">1.0</span><input type="range" id="cal-mtc-range" min="1" max="2" step="0.001" aria-label="Mtc slider"><span class="cal-slider__lim">2.0</span></div>
-            <div class="param-field">
-              <label for="cal-n"><span class="param-symbol"><i>N</i></span> &ndash; volumetric coupling</label>
-              <input type="number" id="cal-n" step="0.001">
+            <p class="cal-formula" style="margin-top: 8px;">&eta;<sub>max</sub> = M<sub>tc</sub> &minus; (1 &minus; N) D<sub>min</sub> &nbsp;&nbsp;&nbsp; D<sub>min</sub> = &chi;<sub>tc</sub> &psi;</p>
+          </div>
+          <p class="cal-note" style="margin: 8px 0;">Start from least squares. Changing M<sub>tc</sub> refits N for that M<sub>tc</sub>. N and &chi;<sub>tc</sub> can also be set by hand. <span id="plast-fit-status" aria-live="polite"></span></p>
+          <div class="cal-adopted__grid">
+            <div>
+              <div class="param-field">
+                <label for="cal-mtc"><span class="param-symbol"><i>M<sub>tc</sub></i></span> &ndash; critical friction ratio</label>
+                <input type="number" id="cal-mtc" step="0.001">
+              </div>
+              <div class="cal-slider"><span class="cal-slider__lim">1.0</span><input type="range" id="cal-mtc-range" min="1" max="2" step="0.001" aria-label="Mtc slider"><span class="cal-slider__lim">2.0</span></div>
             </div>
-            <div class="cal-slider"><span class="cal-slider__lim">0</span><input type="range" id="cal-n-range" min="0" max="1.3" step="0.001" aria-label="N slider"><span class="cal-slider__lim">1.3</span></div>
-            <div class="param-field">
-              <label for="cal-chi"><span class="param-symbol"><i>&chi;<sub>tc</sub></i></span> &ndash; dilatancy constant</label>
-              <input type="number" id="cal-chi" step="0.001">
+            <div>
+              <div class="param-field">
+                <label for="cal-n"><span class="param-symbol"><i>N</i></span> &ndash; volumetric coupling</label>
+                <input type="number" id="cal-n" step="0.001">
+              </div>
+              <div class="cal-slider"><span class="cal-slider__lim">0</span><input type="range" id="cal-n-range" min="0" max="1.3" step="0.001" aria-label="N slider"><span class="cal-slider__lim">1.3</span></div>
             </div>
-            <div class="cal-slider"><span class="cal-slider__lim">0</span><input type="range" id="cal-chi-range" min="0" max="12" step="0.001" aria-label="chi slider"><span class="cal-slider__lim">12</span></div>
+            <div>
+              <div class="param-field">
+                <label for="cal-chi"><span class="param-symbol"><i>&chi;<sub>tc</sub></i></span> &ndash; dilatancy constant</label>
+                <input type="number" id="cal-chi" step="0.001">
+              </div>
+              <div class="cal-slider"><span class="cal-slider__lim">0</span><input type="range" id="cal-chi-range" min="0" max="12" step="0.001" aria-label="chi slider"><span class="cal-slider__lim">12</span></div>
+            </div>
+          </div>
+          <div class="cal-adopted__grid">
             <div class="param-field"><label>RMSE of &eta;<sub>max</sub></label><output class="cal-output" id="fit-rmse-eta">&ndash;</output></div>
             <div class="param-field"><label>RMSE of D<sub>min</sub></label><output class="cal-output" id="fit-rmse-d">&ndash;</output></div>
-            <label class="cal-subhead" for="plast-reason" style="display: block;">Reason for any change</label>
-            <textarea class="cal-textarea" id="plast-reason" style="min-height: 64px;" placeholder="Example: the CIU stress paths support Mtc = ...; the dense-test trend supports N = ..."></textarea>
-            <div class="cal-inline-buttons" style="margin-top: 10px;">
-              <button type="button" class="reset-button" id="plast-reset">Reset to least squares</button>
-            </div>
-            <p class="cal-note" style="margin-top: 10px;">RMSE describes the fit to the dense tests only. It does not prove the parameters are right.</p>
+            <p class="cal-note" style="margin: 0;">RMSE describes the fit to the dense tests only. It does not prove the parameters are right.</p>
           </div>
-
-          <div class="cal-plot-grid cal-wide">
-            <div class="cal-plot" id="plot-etamax-dmin"><span class="cal-plot__title">&eta;<sub>max</sub> &ndash; D<sub>min</sub></span><span>Intercept gives M<sub>tc</sub>, slope gives N</span></div>
-            <div class="cal-plot" id="plot-dmin-psi"><span class="cal-plot__title">D<sub>min</sub> &ndash; &psi;</span><span>Slope gives &chi;<sub>tc</sub></span></div>
-          </div>
-        </div>
-
-        <!-- 4D -->
-        <h2 class="cal-section-title"><span class="cal-section-title__tag">4D</span> <span>Check M<sub>tc</sub> against the other tests</span></h2>
-        <p class="cal-note">The loose drained tests and the undrained tests are not used in the fit. Their late stress ratio is a candidate value of M<sub>tc</sub>, but only if the test truly reached critical state: stable q, p&prime; and e, with D staying near zero. The step 3 column shows whether you accepted that test's end point.</p>
-        <div class="cal-table-wrap">
-          <table class="cal-table" id="mtc-check">
-            <thead>
-              <tr><th>Test</th><th>CID / CIU</th><th>Last q/p&prime;</th><th>Late median q/p&prime;</th><th>Late range of q/p&prime;</th><th>Late median D</th><th>Last q/p&prime; &minus; M<sub>tc</sub></th><th>Step 3</th></tr>
-            </thead>
-            <tbody>
-              <tr class="cal-table__empty"><td colspan="8">The other tests appear here.</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <p class="cal-note" id="mtc-check-summary" style="margin-top: 8px;"></p>
-        <div class="cal-plot-grid" style="margin-top: 16px;">
-          <div class="cal-plot" id="plot-loose-eta"><span class="cal-plot__title">Loose CID: &eta; &ndash; &epsilon;<sub>1</sub></span><span>Should level off at M<sub>tc</sub></span></div>
-          <div class="cal-plot" id="plot-loose-d"><span class="cal-plot__title">Loose CID: D &ndash; &epsilon;<sub>1</sub></span><span>Should stay near zero</span></div>
-          <div class="cal-plot" id="plot-ciu-pq"><span class="cal-plot__title">CIU: p&prime; &ndash; q</span><span>Paths should end on q = M<sub>tc</sub> p&prime;</span></div>
+          <label class="cal-subhead" for="plast-reason" style="display: block;">Reason for any change</label>
+          <textarea class="cal-textarea" id="plast-reason" style="min-height: 44px;" placeholder="Example: the CIU stress paths support Mtc = ...; the dense-test trend supports N = ..."></textarea>
         </div>
 
         <div class="cal-inline-buttons" style="margin-top: 16px;">
@@ -1558,21 +1738,6 @@
         </dl>
         <p class="cal-lead">Choose a test, set trial values, run NorSand and compare it with the laboratory curves. Change the values and run again. Nothing is fitted automatically and no trial is adopted on its own. The CSL comes from step 3 and M<sub>tc</sub>, N and &chi;<sub>tc</sub> from step 4.</p>
         <p class="cal-warning" id="trial-status">Fit the CSL in step 3 and calibrate M<sub>tc</sub>, N and &chi;<sub>tc</sub> in step 4 first.</p>
-
-        <div class="param-group">
-          <div class="param-group__title">Test to simulate</div>
-          <div class="cal-trial-bar">
-            <label for="trial-test" class="cal-subhead" style="margin: 0;">Test</label>
-            <select id="trial-test" class="cal-select"><option value="">No tests yet</option></select>
-            <span class="cal-note" id="trial-test-info" style="margin: 0;"></span>
-          </div>
-          <div class="cal-inline-buttons" style="margin-top: 12px;">
-            <button type="button" class="run-button" id="trial-run" disabled>Run this test</button>
-            <button type="button" class="download-button" id="trial-run-all" disabled>Run all tests with their own values</button>
-            <button type="button" class="reset-button" id="trial-copy-all" disabled>Copy G<sub>ref</sub>, H<sub>0</sub>, H<sub>y</sub>, &nu; and m to all tests</button>
-          </div>
-          <p class="cal-note" id="trial-run-status" aria-live="polite" style="margin: 10px 0 0;"></p>
-        </div>
 
         <div class="cal-tune" style="margin-top: 16px;">
           <div class="cal-tune__controls">
@@ -1695,13 +1860,27 @@
             </div>
           </div>
 
-          <div>
+          <!-- Floats beside sections a to e while they scroll, so the test bar and plots stay in view. -->
+          <div class="cal-tune__float">
+            <div class="param-group cal-trial-panel">
+              <div class="cal-trial-bar">
+                <label for="trial-test" class="param-group__title" style="margin: 0;">Test to simulate</label>
+                <select id="trial-test" class="cal-select"><option value="">No tests yet</option></select>
+                <span class="cal-note" id="trial-test-info" style="margin: 0;"></span>
+              </div>
+              <div class="cal-inline-buttons" style="margin-top: 10px;">
+                <button type="button" class="run-button" id="trial-run" disabled>Run this test</button>
+                <button type="button" class="download-button" id="trial-run-all" disabled>Run all tests with their own values</button>
+                <button type="button" class="reset-button" id="trial-copy-all" disabled>Copy G<sub>ref</sub>, H<sub>0</sub>, H<sub>y</sub>, &nu; and m to all tests</button>
+              </div>
+              <p class="cal-note" id="trial-run-status" aria-live="polite" style="margin: 8px 0 0;"></p>
+            </div>
             <div class="cal-legend"><span class="cal-legend__lab">Laboratory</span><span class="cal-legend__model">NorSand trial</span></div>
             <div class="cal-plot-grid">
-              <div class="cal-plot" id="fit-q-eps1"><span class="cal-plot__title">q &ndash; &epsilon;<sub>1</sub></span><span>Run a test to compare</span></div>
-              <div class="cal-plot" id="fit-p-q"><span class="cal-plot__title">p&prime; &ndash; q</span><span>Effective stress path</span></div>
-              <div class="cal-plot" id="fit-vol"><span class="cal-plot__title">&epsilon;<sub>v</sub> or &Delta;u &ndash; &epsilon;<sub>1</sub></span><span>Volume change for CID, pore pressure for CIU</span></div>
-              <div class="cal-plot" id="fit-psi"><span class="cal-plot__title">&psi; &ndash; &epsilon;<sub>1</sub></span><span>State parameter</span></div>
+              <div class="cal-plot cal-plot--compact" id="fit-q-eps1"><span class="cal-plot__title">q &ndash; &epsilon;<sub>1</sub></span><span>Run a test to compare</span></div>
+              <div class="cal-plot cal-plot--compact" id="fit-p-q"><span class="cal-plot__title">p&prime; &ndash; q</span><span>Effective stress path</span></div>
+              <div class="cal-plot cal-plot--compact" id="fit-vol"><span class="cal-plot__title">&epsilon;<sub>v</sub> or &Delta;u &ndash; &epsilon;<sub>1</sub></span><span>Volume change for CID, pore pressure for CIU</span></div>
+              <div class="cal-plot cal-plot--compact" id="fit-psi"><span class="cal-plot__title">&psi; &ndash; &epsilon;<sub>1</sub></span><span>State parameter</span></div>
             </div>
           </div>
         </div>
@@ -1934,8 +2113,23 @@
     const progressItems = document.querySelectorAll('#cal-progress li');
     const stepPanels = document.querySelectorAll('.cal-step');
 
+    // Steps 4 to 6 need one CSL. "Compare both" is not a choice, so it stops the user at step 3.
+    function cslTypeChosen() {
+      const checked = document.querySelector('input[name="csl-model"]:checked');
+      return checked !== null && checked.value !== 'both';
+    }
+
     function showStep(n, fromUser = true) {
       n = Math.min(Math.max(n, 1), TOTAL_STEPS);
+      const cslError = document.getElementById('csl-type-error');
+      if (n > 3 && !cslTypeChosen()) {
+        n = 3;
+        cslError.hidden = false;
+      } else if (n <= 3) {
+        // Leaving step 3 any other way hides an old error; it reappears on the next blocked attempt.
+        if (n !== 3) cslError.hidden = true;
+      }
+      const blocked = n === 3 && !cslError.hidden;
       stepPanels.forEach(panel => {
         panel.hidden = Number(panel.dataset.step) !== n;
       });
@@ -1958,9 +2152,21 @@
       document.dispatchEvent(new CustomEvent('cal:step', { detail: n }));
       if (fromUser) {
         history.replaceState(null, '', `#step-${n}`);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (blocked) {
+          cslError.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
       }
     }
+
+    // Floating panels (step 5) sit below the sticky progress bar, whose height depends on the screen width.
+    const progressBar = document.querySelector('.cal-progress');
+    function measureProgressBar() {
+      document.documentElement.style.setProperty('--cal-progress-h', `${progressBar.offsetHeight}px`);
+    }
+    measureProgressBar();
+    window.addEventListener('resize', measureProgressBar);
 
     function currentStep() {
       const visible = document.querySelector('.cal-step:not([hidden])');
@@ -2081,36 +2287,63 @@
       body.appendChild(row);
     });
 
-    // Column mapping: locked until "Edit mapping", confirmed by "Looks correct".
-    const mappingSelects = document.querySelectorAll('#column-map select');
-    const mappingStatus = document.getElementById('mapping-status');
-    document.getElementById('mapping-edit').addEventListener('click', () => {
-      mappingSelects.forEach(s => { s.disabled = false; });
-      mappingStatus.textContent = '';
-    });
-    document.getElementById('mapping-confirm').addEventListener('click', () => {
-      mappingSelects.forEach(s => { s.disabled = true; });
-      mappingStatus.textContent = '✓ Mapping confirmed';
-    });
+    // Data preview headings follow the chosen units. calibrate.py shows the values in the same units.
+    function updatePreviewUnits() {
+      const stress = document.getElementById('unit-stress').value === 'mpa' ? '(MPa)' : '(kPa)';
+      const strain = document.getElementById('unit-strain').value === 'decimal' ? '(decimal)' : '(%)';
+      document.querySelectorAll('#data-preview [data-unit="stress"]').forEach(s => { s.textContent = stress; });
+      document.querySelectorAll('#data-preview [data-unit="strain"]').forEach(s => { s.textContent = strain; });
+    }
+    document.getElementById('unit-stress').addEventListener('change', updatePreviewUnits);
+    document.getElementById('unit-strain').addEventListener('change', updatePreviewUnits);
+    updatePreviewUnits();
 
     // Step 2 test cards, step 3 candidate points and all charts are handled by calibrate.py.
 
     // ---------------------------------------------------------------
-    // Step 3: show one or both CSL result cards.
+    // Step 3: the semi-log and curved result cards open from their (i) buttons.
+    // Choosing a CSL type clears the "choose a CSL type" error (see showStep).
     // ---------------------------------------------------------------
-    const cardSemilog = document.getElementById('csl-card-semilog');
-    const cardCurved = document.getElementById('csl-card-curved');
-    const cslUseField = document.getElementById('csl-use-field');
+    document.querySelectorAll('input[name="csl-model"]').forEach(r => r.addEventListener('change', () => {
+      if (cslTypeChosen()) document.getElementById('csl-type-error').hidden = true;
+    }));
 
-    function updateCslCards() {
-      const mode = document.querySelector('input[name="csl-model"]:checked').value;
-      cardSemilog.hidden = mode === 'curved';
-      cardCurved.hidden = mode === 'semi_log';
-      cslUseField.classList.toggle('param-hidden', mode !== 'both');
+    // Step 5: the floating test bar and plots can only stay pinned while the controls column is beside them.
+    // Give that column enough room below section e that the panel stays in view until e is read.
+    const tuneControls = document.querySelector('#step-5 .cal-tune__controls');
+    const tuneFloat = document.querySelector('#step-5 .cal-tune__float');
+    function padTuneControls() {
+      const last = tuneControls.lastElementChild;
+      const need = getComputedStyle(tuneFloat).position === 'sticky' ? tuneFloat.offsetHeight - last.offsetHeight + 24 : 0;
+      tuneControls.style.paddingBottom = need > 0 ? `${need}px` : '';
     }
+    if (window.ResizeObserver) {
+      const ro = new ResizeObserver(padTuneControls);
+      ro.observe(tuneFloat);
+      ro.observe(tuneControls.lastElementChild);
+    }
+    window.addEventListener('resize', padTuneControls);
 
-    document.querySelectorAll('input[name="csl-model"]').forEach(r => r.addEventListener('change', updateCslCards));
-    updateCslCards();
+    // Step 4 test plots pop-up: calibrate.py opens it from the table; close with ×, Esc or a click outside.
+    const examineDialog = document.getElementById('examine-dialog');
+    document.getElementById('examine-close').addEventListener('click', () => examineDialog.close());
+    examineDialog.addEventListener('click', e => {
+      if (e.target !== examineDialog) return;
+      const r = examineDialog.getBoundingClientRect();
+      const outside = e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      if (outside) examineDialog.close();
+    });
+
+    // Candidate table: compact beside the chart, or expanded to every column with the chart below.
+    const candExpand = document.getElementById('cand-expand');
+    candExpand.addEventListener('click', () => {
+      const layout = document.getElementById('cand-layout');
+      const expanded = layout.classList.toggle('is-expanded');
+      candExpand.setAttribute('aria-expanded', String(expanded));
+      candExpand.textContent = expanded ? 'Collapse table' : 'Expand table';
+      const plot = document.getElementById('csl-e-logp');
+      if (window.Plotly && plot.classList.contains('is-plotted')) window.Plotly.Plots.resize(plot);
+    });
 
     // ---------------------------------------------------------------
     // Step 5: number boxes are the primary control. Each slider follows

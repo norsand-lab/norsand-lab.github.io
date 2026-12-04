@@ -136,16 +136,16 @@ def residuals_csv(points: list[dict], mtc: float, n: float, chi: float) -> str:
     return pd.DataFrame(rows).to_csv(index=False)
 
 
-def adopted_json(ls: dict, adopted: dict, err: dict, reason: str, csl: dict) -> str:
+def adopted_json(ls: dict, adopted: dict, err: dict, basis: str, csl: dict) -> str:
     return json.dumps({
-        "Mtc": adopted["m"], "N": adopted["n"], "chi_tc": adopted["chi"], "reason": reason,
+        "Mtc": adopted["m"], "N": adopted["n"], "chi_tc": adopted["chi"], "basis": basis,
         "RMSE_eta": err["RMSE_eta"], "RMSE_D": err["RMSE_D"],
         "least_squares": {"Mtc": ls["Mtc"], "N": ls["N"], "chi_tc": ls["chi_tc"]},
         "csl": csl, "source": "Jefferies & Been 2016, sections 9.3.4 to 9.3.5",
     }, indent=2)
 
 
-def report_text(points, ls, ls_err, adopted, err, reason, checks, warnings, csl_note) -> str:
+def report_text(points, ls, ls_err, adopted, err, basis, checks, warnings, csl_note) -> str:
     def f(v):
         return f"{v:.6f}" if v is not None and math.isfinite(v) else "n/a"
     lines = [
@@ -162,7 +162,7 @@ def report_text(points, ls, ls_err, adopted, err, reason, checks, warnings, csl_
         f"RMSE_eta={f(ls_err['RMSE_eta'])}, RMSE_D={f(ls_err['RMSE_D'])}",
         f"Adopted:       Mtc={f(adopted['m'])}, N={f(adopted['n'])}, chi={f(adopted['chi'])}, "
         f"RMSE_eta={f(err['RMSE_eta'])}, RMSE_D={f(err['RMSE_D'])}",
-        f"Adoption reason: {reason or 'Not supplied'}",
+        f"Adopted values: {basis or 'least squares'}",
         "",
         "Dense-test peak points:",
     ]

@@ -106,6 +106,18 @@
       font-weight: 700;
     }
 
+    /* One line per label, even in bold for the current step (bold is wider and used to wrap). */
+    .cal-progress__label {
+      white-space: nowrap;
+    }
+
+    @media (max-width: 1100px) {
+      .cal-progress button {
+        font-size: 11px;
+        padding: 0 2px;
+      }
+    }
+
     .is-done .cal-progress__dot {
       border-color: var(--color-accent);
       background: var(--color-accent);
@@ -412,6 +424,10 @@
       text-align: right;
     }
 
+    /* Headings of number columns line up with the numbers under them (set by the page script). */
+    .cal-table th.num {
+      text-align: right;
+    }
     .cal-table tr.cal-table__group td {
       font-size: 10.5px;
       letter-spacing: 0.04em;
@@ -548,6 +564,75 @@
       position: absolute;
       top: 12px;
       right: 12px;
+    }
+
+    /* Flag badge: hover it (or focus it with Tab) for what was found and what to do. */
+    .cal-flag {
+      cursor: help;
+    }
+
+    .cal-test-card:has(.cal-flag:hover),
+    .cal-test-card:has(.cal-flag:focus) {
+      z-index: 4;
+    }
+
+    .cal-flag__tip {
+      display: none;
+      position: absolute;
+      top: 30px; /* touches the badge, so the pointer can move onto the tip without it closing */
+      left: 8px;
+      z-index: 5;
+      width: min(320px, calc(100vw - 48px));
+      padding: 10px 12px;
+      border: 1px solid var(--color-border);
+      border-radius: 8px;
+      background: var(--color-bg);
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.18);
+      font-family: var(--font-ui);
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: var(--color-text);
+      cursor: default;
+    }
+
+    .cal-flag:hover + .cal-flag__tip,
+    .cal-flag:focus + .cal-flag__tip,
+    .cal-flag__tip:hover {
+      display: block;
+    }
+
+    .cal-flag__head {
+      display: block;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .cal-flag__tip ul {
+      margin: 0;
+      padding-left: 16px;
+    }
+
+    .cal-flag__tip li + li {
+      margin-top: 6px;
+    }
+
+    .cal-flag__tip li strong {
+      display: block;
+      color: rgb(185, 28, 28);
+      font-weight: 600;
+    }
+
+    .cal-check-item {
+      cursor: help;
+      text-decoration: underline dotted;
+      text-underline-offset: 2px;
+    }
+
+    .cal-flag__foot {
+      display: block;
+      margin-top: 8px;
+      color: var(--color-text-muted);
+      font-size: 11.5px;
     }
 
     /* ---------- Plots ---------- */
@@ -806,9 +891,9 @@
       }
     }
 
-    /* Step 3 review box: a decision scrolls back to its top, just below the sticky progress bar. */
-    .cal-review-box {
-      scroll-margin-top: calc(var(--header-height) + var(--cal-progress-h, 84px) + 12px);
+    /* Step 3 review pop-up: a decision scrolls the pop-up back to its top for the next test. */
+    #cs-dialog .cal-warning {
+      margin-bottom: 12px;
     }
 
     /* Step 3 decision buttons: the current decision is shown pressed. */
@@ -898,6 +983,7 @@
     .cal-dialog {
       width: min(1180px, calc(100vw - 32px));
       max-height: calc(100vh - 32px);
+      overflow-y: auto;
       padding: 16px 20px 20px;
       border: 1px solid var(--color-border);
       border-radius: 10px;
@@ -940,6 +1026,65 @@
     .cal-dialog__close:hover {
       color: var(--color-text);
       border-color: var(--color-accent);
+    }
+
+    /* Collapsible section (step 5 trial log): the heading is the toggle, with a turning chevron. */
+    .cal-collapse {
+      margin-top: 32px;
+    }
+
+    .cal-collapse__summary .cal-section-title {
+      margin: 0;
+    }
+
+    .cal-collapse[open] > .cal-collapse__summary {
+      margin-bottom: 12px;
+    }
+
+    .cal-collapse__summary {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+      list-style: none;
+    }
+
+    .cal-collapse__summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .cal-collapse__summary::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-right: 2px solid var(--color-accent);
+      border-bottom: 2px solid var(--color-accent);
+      transform: rotate(-45deg);
+      transition: transform .15s ease;
+      flex-shrink: 0;
+    }
+
+    .cal-collapse[open] > .cal-collapse__summary::before {
+      transform: rotate(45deg);
+    }
+
+    .cal-collapse__summary:hover .cal-section-title {
+      color: var(--color-text);
+    }
+
+    .cal-collapse__summary:focus-visible {
+      outline: 2px solid var(--color-accent);
+      outline-offset: 4px;
+      border-radius: 4px;
+    }
+
+    .cal-visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
     }
 
     .cal-plots-btn {
@@ -1335,32 +1480,14 @@
           <div class="param-group cal-wide">
             <div class="param-group__title">Data preview</div>
             <div class="cal-preview-controls">
-              <label>Stress units
-                <select id="unit-stress" name="unit-stress">
-                  <option value="kpa">kPa</option>
-                  <option value="mpa">MPa</option>
-                </select>
-              </label>
               <label>Strain given as
                 <select id="unit-strain" name="unit-strain">
                   <option value="pct">Percent</option>
                   <option value="decimal">Decimal</option>
                 </select>
               </label>
-              <label>Axial strain and stresses
-                <select id="sign-convention" name="sign-convention">
-                  <option value="compression">Compression positive</option>
-                  <option value="tension">Tension positive</option>
-                </select>
-              </label>
-              <label>Volumetric strain
-                <select id="epsv-sign" name="epsv-sign">
-                  <option value="contraction">Contraction positive</option>
-                  <option value="dilation">Dilation positive</option>
-                </select>
-              </label>
             </div>
-            <p class="cal-note">Set these to match your file. The preview shows the first rows of each test in your units, with derived quantities filled in and signs converted to compression and contraction positive.</p>
+            <p class="cal-note">Your file must use kPa for stresses, with compression and contraction positive. The preview shows the first rows of each test, with derived quantities filled in.</p>
             <div class="cal-table-wrap">
               <table class="cal-table" id="data-preview">
                 <thead>
@@ -1375,13 +1502,14 @@
 
           <div class="param-group cal-wide">
             <div class="param-group__title">Test metadata</div>
-            <p class="cal-note">One row per test. Values found in the file are filled in. Enter anything that is missing. OCR is an initial condition from the consolidation history, not a calibration parameter. Leave it at 1 if the sample is normally consolidated.</p>
+            <p class="cal-note">One row per test. Values found in the file are filled in. Enter anything that is missing. OCR is an initial condition from the consolidation history, not a calibration parameter. Leave it at 1 if the sample is normally consolidated. Dense / loose is optional: for drained tests it sets the starting choice of dense tests in step 4. Leave it blank to let step 4 suggest from the data.</p>
             <div class="cal-table-wrap">
               <table class="cal-table" id="test-metadata">
                 <thead>
                   <tr>
                     <th>Test ID</th>
                     <th>CID / CIU</th>
+                    <th>Dense / loose</th>
                     <th>Initial p&prime;<sub>0</sub> (kPa)</th>
                     <th>Initial e<sub>0</sub></th>
                     <th>OCR, if known</th>
@@ -1390,7 +1518,7 @@
                   </tr>
                 </thead>
                 <tbody>
-                  <tr class="cal-table__empty"><td colspan="7">Tests appear here after data is imported.</td></tr>
+                  <tr class="cal-table__empty"><td colspan="8">Tests appear here after data is imported.</td></tr>
                 </tbody>
               </table>
             </div>
@@ -1449,7 +1577,7 @@
           <div class="cal-plot" id="review-vol"><span class="cal-plot__title">&epsilon;<sub>v</sub> &ndash; &epsilon;<sub>1</sub> or &Delta;u &ndash; &epsilon;<sub>1</sub></span><span>Volume change for CID, pore pressure for CIU</span></div>
           <div class="cal-plot" id="review-e-logp"><span class="cal-plot__title">e &ndash; log p&prime;</span><span>Void ratio path</span></div>
         </div>
-        <p class="cal-note" style="margin-top: 12px;">If a plot looks wrong, go back to step 1 and check the column mapping, units and sign convention.</p>
+        <p class="cal-note" style="margin-top: 12px;">If a plot looks wrong, go back to step 1 and check the column mapping and strain units, and that the file uses kPa with compression and contraction positive.</p>
 
         <div class="cal-pager">
           <button type="button" class="reset-button" data-nav="prev">Back</button>
@@ -1476,9 +1604,14 @@
         </dl>
         <p class="cal-lead">Each test starts with its final recorded row as a <em>provisional</em> candidate, not a confirmed critical state. You can move the candidate to any recorded row. Until you accept at least four points, the CSL is a provisional fit through every candidate you have not rejected. After that, only accepted points are used.</p>
 
-        <h2 class="cal-section-title">Select candidate critical-state points</h2>
-        <p class="cal-warning">A test that ends at 20% strain has not necessarily reached critical state. Check that stress and void ratio stabilise over continued shearing. For drained tests, D should <em>stay</em> close to zero, not just cross zero once. For undrained tests, constant volume is imposed, so it is not proof of critical state.</p>
-        <div class="param-group cal-review-box" id="cs-box">
+        <!-- Opened from a test's "Select point" button in the candidate table (or by clicking its point on the chart). -->
+        <dialog class="cal-dialog" id="cs-dialog" aria-labelledby="cs-dialog-title">
+          <div class="cal-dialog__head">
+            <h2 class="cal-section-title" id="cs-dialog-title" style="margin: 0;">Select candidate critical-state points</h2>
+            <button type="button" class="cal-dialog__close" data-close aria-label="Close">&times;</button>
+          </div>
+          <p class="cal-warning">A test that ends at 20% strain has not necessarily reached critical state. Check that stress and void ratio stabilise over continued shearing. For drained tests, D should <em>stay</em> close to zero, not just cross zero once. For undrained tests, constant volume is imposed, so it is not proof of critical state.</p>
+          <div class="cal-review-box" id="cs-box">
           <div class="cal-trial-bar">
             <label for="cs-test" class="cal-subhead" style="margin: 0;">Choose a test</label>
             <select id="cs-test" class="cal-select"><option value="">No tests yet</option></select>
@@ -1486,17 +1619,15 @@
           </div>
           <div class="cal-plot-grid" style="margin-top: 12px;">
             <div class="cal-plot" id="csl-check-eta"><span class="cal-plot__title">q/p&prime; &ndash; &epsilon;<sub>1</sub></span><span>Stress ratio history</span></div>
-            <div class="cal-plot" id="csl-check-d"><span class="cal-plot__title">D &ndash; &epsilon;<sub>1</sub></span><span>Dilatancy history (p&prime; for undrained tests)</span></div>
+            <div class="cal-plot" id="csl-check-d"><span class="cal-plot__title">D &ndash; &epsilon;<sub>1</sub></span><span>Dilatancy history (excess pore pressure for undrained tests)</span></div>
           </div>
-          <p class="cal-note" style="margin-top: 20px;">Dark line: full laboratory history. Red line: the selected candidate row. Shaded: the 2% of strain before it. Dashed line: D = 0. These plots are diagnostic, not pass/fail tests.</p>
+          <p class="cal-note" style="margin-top: 20px;">Dark line: full laboratory history. Red line: the selected candidate row. Shaded: the 2% of strain before it. Dashed line: D = 0 (drained tests). Undrained tests show excess pore pressure, which should level off. These plots are diagnostic, not pass/fail tests.</p>
           <label for="cs-point" class="cal-subhead" style="display: block;">Selected point along the recorded history</label>
           <input type="range" id="cs-point" min="0" max="0" step="1" value="0" style="width: 100%;" disabled>
           <div class="cal-metric" id="cs-values">&ndash;</div>
           <div class="cal-inline-buttons" style="margin-top: 10px;">
             <button type="button" class="reset-button" id="cs-last" disabled>Restore last recorded point</button>
           </div>
-          <label for="cs-reason" class="cal-subhead" style="display: block; margin-top: 12px;">Reason / supporting evidence</label>
-          <textarea class="cal-textarea" id="cs-reason" style="min-height: 56px;" placeholder="Example: sustained late D near zero, stable q and p&prime;, and stable void ratio; or still dilating" disabled></textarea>
           <div class="cal-subhead" id="cs-decision-label" style="margin-top: 12px;">Decision <span class="cal-note" style="margin: 0; font-weight: 400;">&middot; choosing one moves to the next test</span></div>
           <div class="cal-decision-buttons" id="cs-decision" role="group" aria-labelledby="cs-decision-label">
             <button type="button" class="cal-decision cal-decision--accepted" data-decision="accepted" aria-pressed="false" disabled>Accept as critical state</button>
@@ -1504,7 +1635,8 @@
             <button type="button" class="cal-decision cal-decision--unreviewed" data-decision="unreviewed" aria-pressed="false" disabled>Leave unreviewed (provisional)</button>
           </div>
           <p class="cal-note" id="cs-count" aria-live="polite" style="margin: 10px 0 0;"></p>
-        </div>
+          </div>
+        </dialog>
 
         <div class="cal-cand-head">
           <h2 class="cal-section-title">All candidate points</h2>
@@ -1514,14 +1646,14 @@
           <div class="cal-table-wrap cal-cand-table">
             <table class="cal-table" id="csl-candidates">
               <thead>
-                <tr><th>Decision</th><th>Test ID</th><th class="cal-col-extra">Row</th><th class="cal-col-extra">&epsilon;<sub>1</sub> (%)</th><th>p&prime; (kPa)</th><th class="cal-col-extra">q (kPa)</th><th>e</th><th class="cal-col-extra">D</th><th class="cal-col-extra">Change in q over previous 2%</th><th>Check</th></tr>
+                <tr><th><span class="cal-visually-hidden">Select point</span></th><th>Decision</th><th>Test ID</th><th class="cal-col-extra">Row</th><th class="cal-col-extra">&epsilon;<sub>1</sub> (%)</th><th>p&prime; (kPa)</th><th class="cal-col-extra">q (kPa)</th><th>e</th><th class="cal-col-extra">D</th><th class="cal-col-extra">Change in q over previous 2%</th></tr>
               </thead>
               <tbody>
                 <tr class="cal-table__empty"><td colspan="10">One candidate point per test appears here.</td></tr>
               </tbody>
             </table>
           </div>
-          <div class="cal-plot cal-plot--tall" id="csl-e-logp"><span class="cal-plot__title">e &ndash; log p&prime;</span><span>All tests together. Click a point or a table row to review that test.</span></div>
+          <div class="cal-plot cal-plot--tall" id="csl-e-logp"><span class="cal-plot__title">e &ndash; log p&prime;</span><span>All tests together. Click a point, or a test's Select point button, to review that test.</span></div>
         </div>
 
         <h2 class="cal-section-title">CSL model</h2>
@@ -1607,7 +1739,7 @@
 
         <!-- 4A -->
         <h2 class="cal-section-title"><span class="cal-section-title__tag">4A</span> <span>Dense-test peak points</span></h2>
-        <p class="cal-note">Tests that start denser than critical (&psi;<sub>0</sub> &lt; 0) and dilate (D<sub>min</sub> &lt; 0) are ticked as a starting suggestion. Open a test's plots to check its peaks, and untick it if they look unreliable, for example if they are far apart or D is very noisy.</p>
+        <p class="cal-note">Tests marked Dense in step 1 are ticked to start with, and tests marked Loose are not. Unmarked tests are ticked if they start denser than critical (&psi;<sub>0</sub> &lt; 0) and dilate (D<sub>min</sub> &lt; 0). Open a test's plots to check its peaks, and untick it if they look unreliable, for example if they are far apart or D is very noisy.</p>
         <div class="cal-table-wrap">
           <table class="cal-table" id="dmin-table">
             <thead>
@@ -1705,8 +1837,6 @@
             <div class="param-field"><label>RMSE of D<sub>min</sub></label><output class="cal-output" id="fit-rmse-d">&ndash;</output></div>
             <p class="cal-note" style="margin: 0;">RMSE describes the fit to the dense tests only. It does not prove the parameters are right.</p>
           </div>
-          <label class="cal-subhead" for="plast-reason" style="display: block;">Reason for any change</label>
-          <textarea class="cal-textarea" id="plast-reason" style="min-height: 44px;" placeholder="Example: the CIU stress paths support Mtc = ...; the dense-test trend supports N = ..."></textarea>
         </div>
 
         <div class="cal-inline-buttons" style="margin-top: 16px;">
@@ -1898,18 +2028,23 @@
           </table>
         </div>
 
-        <h2 class="cal-section-title">Trial log</h2>
-        <p class="cal-note">Every run is kept, including failed ones, so you can trace how the values changed.</p>
-        <div class="cal-table-wrap">
-          <table class="cal-table" id="trial-log">
-            <thead>
-              <tr><th>Run</th><th>Test</th><th>Status</th><th>G<sub>ref</sub></th><th>H<sub>0</sub></th><th>H<sub>y</sub></th><th>OCR</th><th>&nu;</th><th>m</th><th>S</th><th>q RMSE</th><th>q R&sup2;</th><th>Note</th></tr>
-            </thead>
-            <tbody>
-              <tr class="cal-table__empty"><td colspan="13">No runs yet.</td></tr>
-            </tbody>
-          </table>
-        </div>
+        <details class="cal-collapse" id="trial-log-box">
+          <summary class="cal-collapse__summary">
+            <h2 class="cal-section-title">Trial log</h2>
+            <span class="cal-note" id="trial-log-count" style="margin: 0;">No runs yet</span>
+          </summary>
+          <p class="cal-note">Every run is kept, including failed ones, so you can trace how the values changed. Newest first.</p>
+          <div class="cal-table-wrap">
+            <table class="cal-table" id="trial-log">
+              <thead>
+                <tr><th>Run</th><th>Test</th><th>Status</th><th>G<sub>ref</sub></th><th>H<sub>0</sub></th><th>H<sub>y</sub></th><th>OCR</th><th>&nu;</th><th>m</th><th>S</th><th>q RMSE</th><th>q R&sup2;</th><th>Note</th></tr>
+              </thead>
+              <tbody>
+                <tr class="cal-table__empty"><td colspan="13">No runs yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
         <div class="cal-inline-buttons" style="margin-top: 12px;">
           <button type="button" class="download-button" id="trial-download-log">Download trial log (.csv)</button>
           <button type="button" class="download-button" id="trial-download-sim">Download latest simulation (.csv)</button>
@@ -1939,16 +2074,14 @@
           </dd>
         </dl>
         <p class="cal-lead">The values each test needed on its own in step 5 are plotted against &psi;<sub>0</sub> and fitted with straight lines. Every test is then run with the shared values, so you can see what a single parameter set gives up compared with per-test values.</p>
-        <p class="cal-warning" id="common-status">Run the tests in step 5 first, or load the worked example below.</p>
+        <p class="cal-warning" id="common-status">Run the tests in step 5 first.</p>
 
         <!-- 6A -->
         <h2 class="cal-section-title"><span class="cal-section-title__tag">6A</span> <span>Values chosen for each test</span></h2>
         <p class="cal-note">G<sub>ref</sub> and H start from each test&rsquo;s latest step 5 run (H = H<sub>0</sub> &minus; H<sub>y</sub>&psi;<sub>0</sub> for that run). Edit any value, or untick a test to leave it out. These are manual fits, not stiffness measurements, so m stays fixed and is not fitted.</p>
         <div class="cal-inline-buttons" style="margin-bottom: 12px;">
           <button type="button" class="reset-button" id="common-fill-step5">Fill from the latest step 5 runs</button>
-          <button type="button" class="reset-button" id="common-load-vincent">Load Vincent&rsquo;s Fraser River sand values</button>
         </div>
-        <label class="cal-checkbox" id="common-vincent-psi-field" hidden><input type="checkbox" id="common-vincent-psi"> <span>Use Vincent&rsquo;s &psi;<sub>0</sub> instead of &psi;<sub>0</sub> from the step 3 CSL (reproduces his regression)</span></label>
         <div class="cal-table-wrap">
           <table class="cal-table" id="common-inputs">
             <thead>
@@ -2003,7 +2136,7 @@
             <div class="param-field"><label>R&sup2;</label><output class="cal-output" id="common-gs-r2">&ndash;</output></div>
             <div class="param-field"><label>RMSE (kPa)</label><output class="cal-output" id="common-gs-rmse">&ndash;</output></div>
             <div class="param-field"><label>Leave-one-out RMSE</label><output class="cal-output" id="common-gs-loo">&ndash;</output></div>
-            <p class="cal-note">A descriptive trend, as in Vincent&rsquo;s calibration. It may mix pressure and density effects.</p>
+            <p class="cal-note">A descriptive trend. It may mix pressure and density effects.</p>
           </div>
         </div>
         <p class="cal-note" id="common-fit-status" style="margin-top: 10px;"></p>
@@ -2287,14 +2420,12 @@
       body.appendChild(row);
     });
 
-    // Data preview headings follow the chosen units. calibrate.py shows the values in the same units.
+    // Data preview strain headings follow the chosen strain units (stresses are always kPa).
+    // calibrate.py shows the values in the same units.
     function updatePreviewUnits() {
-      const stress = document.getElementById('unit-stress').value === 'mpa' ? '(MPa)' : '(kPa)';
       const strain = document.getElementById('unit-strain').value === 'decimal' ? '(decimal)' : '(%)';
-      document.querySelectorAll('#data-preview [data-unit="stress"]').forEach(s => { s.textContent = stress; });
       document.querySelectorAll('#data-preview [data-unit="strain"]').forEach(s => { s.textContent = strain; });
     }
-    document.getElementById('unit-stress').addEventListener('change', updatePreviewUnits);
     document.getElementById('unit-strain').addEventListener('change', updatePreviewUnits);
     updatePreviewUnits();
 
@@ -2307,6 +2438,21 @@
     document.querySelectorAll('input[name="csl-model"]').forEach(r => r.addEventListener('change', () => {
       if (cslTypeChosen()) document.getElementById('csl-type-error').hidden = true;
     }));
+
+    // Tables: a heading is right-aligned when the cells in its column hold numbers (td.num), so headings sit
+    // over their numbers. Rows are re-rendered by calibrate.py, so this re-runs whenever a table body changes.
+    function alignTableHeadings(table) {
+      const heads = table.tHead ? [...table.tHead.rows[0].cells] : [];
+      const row = [...table.tBodies[0]?.rows || []].find(r => r.cells.length === heads.length);
+      if (!row) return;
+      heads.forEach((th, i) => th.classList.toggle('num', row.cells[i].classList.contains('num')));
+    }
+    document.querySelectorAll('table.cal-table').forEach(table => {
+      alignTableHeadings(table);
+      if (table.tBodies[0]) {
+        new MutationObserver(() => alignTableHeadings(table)).observe(table.tBodies[0], { childList: true });
+      }
+    });
 
     // Step 5: the floating test bar and plots can only stay pinned while the controls column is beside them.
     // Give that column enough room below section e that the panel stays in view until e is read.
@@ -2325,13 +2471,16 @@
     window.addEventListener('resize', padTuneControls);
 
     // Step 4 test plots pop-up: calibrate.py opens it from the table; close with ×, Esc or a click outside.
-    const examineDialog = document.getElementById('examine-dialog');
-    document.getElementById('examine-close').addEventListener('click', () => examineDialog.close());
-    examineDialog.addEventListener('click', e => {
-      if (e.target !== examineDialog) return;
-      const r = examineDialog.getBoundingClientRect();
-      const outside = e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-      if (outside) examineDialog.close();
+    // The same goes for step 3's candidate-point pop-up.
+    document.getElementById('examine-close').addEventListener('click', () => document.getElementById('examine-dialog').close());
+    document.querySelectorAll('.cal-dialog').forEach(dialog => {
+      dialog.querySelectorAll('[data-close]').forEach(btn => btn.addEventListener('click', () => dialog.close()));
+      dialog.addEventListener('click', e => {
+        if (e.target !== dialog) return;
+        const r = dialog.getBoundingClientRect();
+        const outside = e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+        if (outside) dialog.close();
+      });
     });
 
     // Candidate table: compact beside the chart, or expanded to every column with the chart below.

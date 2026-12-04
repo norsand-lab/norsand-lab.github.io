@@ -1,7 +1,7 @@
 """Calibration step 6: common hardening and stiffness across all tests.
 
-Browser version of PartIII_Vincent_Common_Relationships.py. The individually fitted
-values of each test (from the step 5 trials, or typed in) are regressed against the
+The individually fitted values of each test (from the step 5 trials, or typed in) are
+regressed against the
 initial state parameter:
 
     H_i    = H0 - Hpsi * psi0_i                  (common hardening, OLS)
@@ -17,29 +17,10 @@ stiffness measurements, so m cannot be identified from them. m stays fixed.
 """
 from __future__ import annotations
 
-import io
 import math
 
 import numpy as np
 import pandas as pd
-
-# Vincent's manual best fits for the 12 Fraser River sand tests (Seequent 2021 NorSand
-# webinar), from Vincent_12_individual_best_fits.csv. A worked example, not defaults.
-VINCENT_FRS = pd.read_csv(io.StringIO("""test_id,psi0_Vincent,p0_Vincent_kPa,Gref_bestfit_kPa,H_bestfit,OCR,S
-CID-D050,-0.15,50,23500,100,1.1,0
-CID-D113,-0.181,114,24000,110,1.2,0
-CID-D400,-0.158,410,21000,100,1.1,0
-CID-D515,-0.109,515,21000,80,1.1,0
-CID-L100,0.025,102,15000,60,1.1,0
-CID-L300,0.127,303,10000,40,1.2,0
-CID-L600,0.019,603,14000,45,1.2,0
-CIU-L200,0.076,202,10100,35,1.1,1
-CIU-M200,0.0,200,14000,70,1.2,0
-CIU-L300,0.088,301,9000,40,1.1,1
-CIU-L390,0.041,388,15000,40,1.05,1
-CIU-M400,-0.032,393,18000,70,1.15,0
-"""))
-
 
 def r2_and_rmse(obs, pred):
     obs, pred = np.asarray(obs, float), np.asarray(pred, float)

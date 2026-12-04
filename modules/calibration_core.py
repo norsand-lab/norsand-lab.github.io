@@ -349,7 +349,9 @@ def build(raw: pd.DataFrame, mapping: dict, settings: dict | None = None,
     for t in tests:
         g = clean[clean["tid"] == t["tid"]]
         t["n_rows"] = int(len(g))
-        t["warnings"] = test_warnings(g, t["type"])
+        details = test_warning_details(g, t["type"])
+        t["warnings"] = [short for short, _ in details]
+        t["warning_details"] = details
         t["has_e"] = bool(len(g) and np.isfinite(g["e"]).any())
 
     status_needed(status, types)
@@ -366,27 +368,75 @@ def status_needed(status: dict, types: dict) -> None:
 
 
 def test_warnings(g: pd.DataFrame, typ: str) -> list[str]:
+    return [short for short, _ in test_warning_details(g, typ)]
+
+
+def _strain_list(e1, idx, limit=4):
+    """'at ε1 = 0.645 %, 3.10 %' for the first few row positions, '+ n more' after that."""
+    vals = ", ".join(f"{e1[i]:.3g} %" for i in idx[:limit])
+    more = f" (+ {len(idx) - limit} more)" if len(idx) > limit else ""
+    return f"at ε1 = {vals}{more}"
+
+
+def test_warning_details(g: pd.DataFrame, typ: str) -> list[tuple[str, str]]:
+    """Data checks for one test: (short label, longer explanation of what was found and what to do)."""
     if g.empty:
-        return ["no usable rows"]
-    warnings = []
-    de1 = np.diff(g["e1"].to_numpy(float))
-    if (g["p"] <= 0).any():
-        warnings.append(f"{int((g['p'] <= 0).sum())} non-positive p′ row(s)")
-    if (de1 < -1e-9).any():
-        warnings.append(f"{int((de1 < -1e-9).sum())} reversed strain increment(s)")
-    if (np.abs(de1) <= 1e-9).any():
-        warnings.append(f"{int((np.abs(de1) <= 1e-9).sum())} repeated strain value(s)")
+        return [("no usable rows", "No row of this test has the quantities needed. Check the column mapping in step 1.")]
+    out = []
+    e1 = g["e1"].to_numpy(float)
+    de1 = np.diff(e1)
+    p = g["p"].to_numpy(float)
+
+    bad_p = np.where(p <= 0)[0]
+    if len(bad_p):
+        out.append((f"{len(bad_p)} non-positive p′ row(s)",
+                    f"p′ is zero or negative {_strain_list(e1, bad_p)} (lowest p′ = {p[bad_p].min():.3g} kPa). "
+                    "Effective stress cannot be negative, so this usually means a wrong column mapping, "
+                    "a pore-pressure error or bad rows. These rows are left out of steps 3 to 5."))
+
+    rev = np.where(de1 < -1e-9)[0] + 1
+    if len(rev):
+        worst = float(de1.min())
+        out.append((f"{len(rev)} reversed strain increment(s)",
+                    f"Axial strain goes backwards {_strain_list(e1, rev)}; the largest step back is "
+                    f"{abs(worst):.3g} % strain. This is often logger noise, but it can also be an unload-reload "
+                    "cycle or rows out of order. Rows are kept in recorded order, so check the plots near "
+                    "these strains."))
+
+    rep = np.where(np.abs(de1) <= 1e-9)[0] + 1
+    if len(rep):
+        out.append((f"{len(rep)} repeated strain value(s)",
+                    f"Consecutive rows have the same axial strain {_strain_list(e1, rep)}. Usually harmless "
+                    "(the logger held a reading), but repeated strains can make the dilatancy D spiky."))
+
     if typ == "CID" and g["ev"].isna().all():
-        warnings.append("volumetric strain missing for a drained test")
+        out.append(("volumetric strain missing for a drained test",
+                    "This test is drained (CID) but has no volumetric strain, so dilatancy D and the void ratio "
+                    "path cannot be calculated. Map the volumetric strain column in step 1, or check that the "
+                    "test type is right."))
     if typ == "CIU" and g["du"].isna().all():
-        warnings.append("pore pressure missing for an undrained test")
+        out.append(("pore pressure missing for an undrained test",
+                    "This test is undrained (CIU) but has no excess pore pressure. Map the pore pressure "
+                    "column in step 1, or check that the test type is right."))
     if typ == "UNKNOWN":
-        warnings.append("test type not identified: choose CID or CIU")
+        out.append(("test type not identified: choose CID or CIU",
+                    "The test type was not found in a column or in the test name. Choose CID (drained) or "
+                    "CIU (undrained) in the Test metadata table in step 1."))
     if not np.isfinite(g["e"]).any():
-        warnings.append("void ratio missing: enter e₀")
-    if abs(float(g["q"].iloc[0])) > max(2.0, 0.01 * abs(float(g["q"].max()))):
-        warnings.append("non-zero initial q: check offset or anisotropic consolidation")
-    return warnings
+        out.append(("void ratio missing: enter e₀",
+                    "There is no void ratio column and no initial void ratio e₀ to calculate it from. Enter e₀ "
+                    "in the Test metadata table in step 1. Without it this test cannot be used for the CSL."))
+
+    q0, qmax = float(g["q"].iloc[0]), float(g["q"].max())
+    limit = max(2.0, 0.01 * abs(qmax))
+    if abs(q0) > limit:
+        share = f" ({abs(q0) / abs(qmax) * 100:.1f} % of the peak, {qmax:.4g} kPa)" if abs(qmax) > 1e-9 else ""
+        out.append(("non-zero initial q: check offset or anisotropic consolidation",
+                    f"q at the first row is {q0:.3g} kPa{share}; the check allows up to {limit:.3g} kPa. "
+                    "Shearing normally starts from "
+                    "q ≈ 0 after isotropic consolidation, so check for a load-cell zero offset or anisotropic "
+                    "(K0) consolidation before shearing."))
+    return out
 
 
 # --------------------------------------------------------------------------------------
@@ -415,7 +465,10 @@ def _change_pct(e1, values, window):
 
 
 def candidate_point(g: pd.DataFrame, typ: str, window: float = 2.0, d_window: float = 1.0) -> dict | None:
-    """The final kept point of a test, with simple checks on whether it has levelled off."""
+    """The final kept point of a test, with D and the change in q and p' over the preceding strain window.
+
+    No pass/fail verdict is made here: whether a test reached critical state is the user's decision.
+    """
     g = g[g["p"] > 0]
     if g.empty:
         return None
@@ -433,21 +486,12 @@ def candidate_point(g: pd.DataFrame, typ: str, window: float = 2.0, d_window: fl
 
     dq = _change_pct(e1, g["q"].to_numpy(float), window)
     dp = _change_pct(e1, g["p"].to_numpy(float), window)
-    if not finite(dq):
-        check = "short"
-    else:
-        steady = abs(dq) <= 5.0
-        if finite(d_end):
-            steady &= abs(d_end) <= 0.1
-        if typ == "CIU" and finite(dp):
-            steady &= abs(dp) <= 5.0
-        check = "steady" if steady else "changing"
 
     return {
         "tid": str(last["tid"]), "type": typ,
         "e1": float(last["e1"]), "p": float(last["p"]), "q": float(last["q"]), "e": float(last["e"]),
         "eta": float(last["q"] / last["p"]),
-        "D_end": d_end, "dq_pct": dq, "dp_pct": dp, "check": check,
+        "D_end": d_end, "dq_pct": dq, "dp_pct": dp,
     }
 
 
@@ -625,8 +669,10 @@ def candidates_csv(points: list[dict], decision: dict, fit: dict | None, used=()
             "selected_row": c.get("idx", 0) + 1, "rows_available": c.get("n", ""),
             "e1_pct": c["e1"], "p_kPa": c["p"], "q_kPa": c["q"], "e": c["e"],
             "eta": c["eta"], "D": c["D_end"], "q_change_prev2pct": c["dq_pct"],
-            "p_change_prev2pct": c["dp_pct"], "check": c["check"], "reason": reasons.get(c["tid"], ""),
+            "p_change_prev2pct": c["dp_pct"],
         }
+        if reasons:
+            row["reason"] = reasons.get(c["tid"], "")
         if fit and fit.get("semi_log"):
             row["e_pred_semi_log"] = float(csl_values(c["p"], fit, "semi_log"))
         if fit and fit.get("curved"):
